@@ -50,8 +50,17 @@ Exit code: 0 nothing urgent, 2 something urgent (a critical or actively exploite
 
 ## The window
 
-Three ways to open it:
+Four ways to open it:
 
+- Homebrew, from the [AES256Afro tap](https://github.com/AES256Afro/homebrew-tap). Homebrew loads casks from other taps only once you trust them, so trust this one cask first:
+
+  ```bash
+  brew tap aes256afro/tap
+  brew trust --cask aes256afro/tap/macvulcheck
+  brew install --cask macvulcheck
+  ```
+
+  `brew upgrade --cask macvulcheck` picks up later releases; `brew uninstall --zap --cask macvulcheck` also removes its CVE database and reports.
 - `MacVulCheck.app` from the [GitHub release](https://github.com/AES256Afro/MacVulCheck/releases/latest) (`MacVulCheck-<version>-macos-universal.zip`, runs natively on Apple silicon and Intel): unzip it and move it to /Applications. It is signed with a Developer ID and notarised by Apple, so it opens like any downloaded app. No Python needed. Its CVE database and reports live in `~/Library/Application Support/MacVulCheck`.
 - `python3 MacVulCheck.pyw` in this folder. Database and reports stay in `data/` and `reports/` here.
 - Build the app yourself: `scripts/build_app.sh` makes the universal app in `dist/MacVulCheck.app` and its zip. It needs Python from python.org (universal2) and sets up its own build tools in `build/venv`. For this Mac's architecture only, `pip3 install pyinstaller` and `python3 -m PyInstaller --noconfirm MacVulCheck.spec` is enough. Copy the app to /Applications.
