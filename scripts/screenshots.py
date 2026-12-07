@@ -5,8 +5,9 @@
 
 Needs macOS, a Python with Tk, Google Chrome (headless, for the report) and
 Screen Recording permission for the app that runs it (for screencapture).
-Only demo data is shown: the window's host name and scan folder are replaced
-before anything is captured, so no detail of the Mac running it gets in.
+Only demo data is shown: the window's host name, scan folder and CVE database
+line are replaced before anything is captured, so no detail of the Mac running
+it gets in.
 """
 import ctypes
 import ctypes.util
@@ -82,6 +83,8 @@ def window_shots(outcome):
     # The header shows the host name; the demo stands for no particular Mac.
     platform.node = lambda: 'sample-mac'
     from mvs import gui
+    # The database line would show this Mac's record count and sync time.
+    gui.database_status = lambda: (330000, time.strftime('%Y-%m-%d') + ' 06:00')
     root = tk.Tk()
     app = gui.App(root)
     app.scan_path.set('~/Downloads')
