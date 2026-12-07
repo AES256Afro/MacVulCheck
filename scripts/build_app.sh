@@ -84,7 +84,8 @@ if [ -n "${MVS_SIGN_IDENTITY:-}" ]; then
         lipo -archs "$f" >/dev/null 2>&1 || continue
         codesign --force --timestamp --options runtime --sign "$MVS_SIGN_IDENTITY" "$f"
     done
-    codesign --force --timestamp --options runtime --sign "$MVS_SIGN_IDENTITY" dist/MacVulCheck.app
+    codesign --force --timestamp --options runtime --entitlements entitlements.plist \
+        --sign "$MVS_SIGN_IDENTITY" dist/MacVulCheck.app
     codesign --verify --strict --deep dist/MacVulCheck.app
 fi
 
