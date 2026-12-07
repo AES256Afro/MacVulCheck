@@ -51,7 +51,8 @@ class AiPanel:
         tabs.add(tab, text='AI help')
         ttk.Label(tab, text='Optional. A model can map programs this tool does not know to the names their CVEs '
                             'are filed under, and explain findings in plain words. Each suggestion is checked '
-                            'against the CVE database, and nothing is saved until you press Save.', style='Dim.TLabel', wraplength=820,
+                            'against the CVE database, and nothing is saved until you press Save.',
+                  style='Dim.TLabel', wraplength=640,
                   justify='left').pack(anchor='w')
 
         box = ttk.LabelFrame(tab, text='Model', padding=(10, 6))
@@ -88,7 +89,7 @@ class AiPanel:
         ttk.Button(buttons, text='Load models', command=self.load_models).pack(side='left')
         ttk.Button(buttons, text='Test', command=self.test).pack(side='left', padx=(6, 0))
         self.privacy = tk.StringVar()
-        ttk.Label(box, textvariable=self.privacy, style='Dim.TLabel', wraplength=820,
+        ttk.Label(box, textvariable=self.privacy, style='Dim.TLabel', wraplength=640,
                   justify='left').pack(anchor='w', pady=(6, 0))
 
         ttk.Label(tab, text='Programs the product map does not know',
@@ -106,7 +107,7 @@ class AiPanel:
         self.save_button = ttk.Button(row, text='Save mapping', state='disabled', command=self.save)
         self.save_button.pack(side='left', padx=8)
         ttk.Button(row, text='Open saved mappings', command=self.open_saved).pack(side='left')
-        self.out = tk.Text(tab, height=7, wrap='word', relief='flat', padx=8, pady=6, font=self.font,
+        self.out = tk.Text(tab, width=1, height=7, wrap='word', relief='flat', padx=8, pady=6, font=self.font,
                            background='#f6f7f9', foreground='#1c2330', borderwidth=0)
         self.out.pack(fill='x', pady=(8, 0))
         self.out.tag_configure('head', font=(self.font[0], self.font[1], 'bold'))

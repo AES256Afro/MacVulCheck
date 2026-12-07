@@ -284,7 +284,7 @@ class App:
         ttk.Label(tab, text='Do these first', style='CardTitle.TLabel').pack(anchor='w', pady=(4, 2))
         frame = ttk.Frame(tab)
         frame.pack(fill='both', expand=True)
-        self.todo = tk.Text(frame, height=10, wrap='word', relief='flat', padx=8, pady=6, font=FONT,
+        self.todo = tk.Text(frame, width=1, height=10, wrap='word', relief='flat', padx=8, pady=6, font=FONT,
                             background='#ffffff', foreground=INK, borderwidth=1, highlightthickness=1,
                             highlightbackground='#dfe3ea', cursor='arrow')
         scroll = ttk.Scrollbar(frame, command=self.todo.yview)
@@ -298,16 +298,16 @@ class App:
 
         buttons = ttk.Frame(tab)
         buttons.pack(fill='x', pady=(10, 0))
-        self.open_report = ttk.Button(buttons, text='Open full report',
+        self.open_report = ttk.Button(buttons, text='Open report',
                                       command=lambda: open_path(self.paths.get('html')))
         self.open_report.pack(side='left')
         self.open_script = ttk.Button(buttons, text='Read the fix script',
                                       command=lambda: open_in_editor(self.paths.get('sh')))
         self.open_script.pack(side='left', padx=8)
-        self.copy_all_summary = ttk.Button(buttons, text='Copy all updates as one command', state='disabled',
+        self.copy_all_summary = ttk.Button(buttons, text='Copy all updates', state='disabled',
                                            command=lambda: self.copy_all() if self.all_command else None)
         self.copy_all_summary.pack(side='right')
-        ttk.Button(buttons, text='Open reports folder',
+        ttk.Button(buttons, text='Reports folder',
                    command=lambda: (os.makedirs(REPORTS, exist_ok=True), open_path(REPORTS))).pack(side='left')
 
     def _tree(self, parent, columns, height=10, expand=True):
@@ -340,7 +340,7 @@ class App:
 
         detail = ttk.Frame(tab)
         detail.pack(fill='x', pady=(6, 0))
-        self.plan_detail = tk.Text(detail, height=4, wrap='word', relief='flat', padx=8, pady=6, font=FONT,
+        self.plan_detail = tk.Text(detail, width=1, height=4, wrap='word', relief='flat', padx=8, pady=6, font=FONT,
                                    background='#f6f7f9', foreground=INK, borderwidth=0)
         self.plan_detail.pack(side='left', fill='x', expand=True)
         self.plan_detail.configure(state='disabled')
@@ -382,7 +382,7 @@ class App:
         combined.pack(fill='x', pady=(8, 0))
         row = ttk.Frame(combined)
         row.pack(fill='x')
-        self.all_text = tk.Text(row, height=3, wrap='char', relief='flat', padx=6, pady=4,
+        self.all_text = tk.Text(row, width=1, height=3, wrap='char', relief='flat', padx=6, pady=4,
                                 font=(MONO_FONT, 12), background='#f6f7f9', foreground=INK, borderwidth=0)
         self.all_text.pack(side='left', fill='x', expand=True)
         self.all_text.configure(state='disabled')
@@ -393,8 +393,10 @@ class App:
         self.run_all_button = ttk.Button(buttons, text='Run all', command=self.run_all)
         self.run_all_button.pack(fill='x', pady=(6, 0))
         self.all_note = tk.StringVar()
-        ttk.Label(combined, textvariable=self.all_note, style='Dim.TLabel', wraplength=760,
-                  justify='left').pack(anchor='w', pady=(4, 0))
+        note = ttk.Label(combined, textvariable=self.all_note, style='Dim.TLabel', wraplength=500, justify='left')
+        note.pack(anchor='w', fill='x', pady=(4, 0))
+        # A fixed wraplength wider than the tab pushes the Copy all and Run all buttons out of view.
+        note.bind('<Configure>', lambda e: note.configure(wraplength=max(e.width - 4, 200)))
 
     def _build_findings(self):
         tab = ttk.Frame(self.tabs, padding=12)
@@ -403,7 +405,7 @@ class App:
                             'Select a row to see what to do.', style='Dim.TLabel').pack(anchor='w', pady=(0, 6))
         self.find_tree = self._tree(tab, [('sev', 'Severity', 90, False), ('area', 'Area', 120, False),
                                           ('finding', 'Finding', 600, True)])
-        self.find_detail = tk.Text(tab, height=7, wrap='word', relief='flat', padx=8, pady=6, font=FONT,
+        self.find_detail = tk.Text(tab, width=1, height=7, wrap='word', relief='flat', padx=8, pady=6, font=FONT,
                                    background='#f6f7f9', foreground=INK, borderwidth=0)
         self.find_detail.pack(fill='x', pady=(8, 0))
         self.find_detail.tag_configure('head', font=(UI_FONT, 13, 'bold'))
@@ -426,7 +428,7 @@ class App:
         self.tabs.add(tab, text='Progress')
         frame = ttk.Frame(tab)
         frame.pack(fill='both', expand=True)
-        self.log = tk.Text(frame, wrap='none', font=(MONO_FONT, 13), relief='flat', padx=8, pady=6,
+        self.log = tk.Text(frame, wrap='none', width=1, font=(MONO_FONT, 13), relief='flat', padx=8, pady=6,
                            background='#ffffff', foreground=INK, borderwidth=1, highlightthickness=1,
                            highlightbackground='#dfe3ea')
         scroll = ttk.Scrollbar(frame, command=self.log.yview)
@@ -767,7 +769,7 @@ class App:
                 if not p.get('command') or p.get('confidence') == 'name':
                     continue
                 name = tk.Label(self.cmd_list, text=p['product'], anchor='w', background='#ffffff',
-                                foreground=INK, font=FONT, width=30)
+                                foreground=INK, font=FONT, width=20)
                 name.grid(row=row, column=0, sticky='w', padx=(8, 6), pady=3)
                 var = tk.StringVar(value=p['command'])
                 entry = ttk.Entry(self.cmd_list, textvariable=var, state='readonly', font=(MONO_FONT, 12))
