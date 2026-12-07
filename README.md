@@ -4,6 +4,24 @@ Checks one Mac for known vulnerabilities, malware detections, signs of malware a
 
 Python 3.8 or newer, standard library only. Nothing to install. (The optional Claude choice in the window's AI help tab needs `pip3 install anthropic` when run from source; the app includes it.) macOS 11 or newer.
 
+## Screenshots
+
+From `--demo` (a sample Mac on macOS 14.2.1, not the machine that took them). `python3 scripts/screenshots.py` regenerates them.
+
+The window after a run, and the fix plan with one program selected:
+
+![Window, Summary tab](docs/screenshots/window-summary.png)
+
+![Window, Fix plan tab](docs/screenshots/window-fix-plan.png)
+
+The HTML report: summary, fix plan, and the start of the fix matrix:
+
+![Report summary](docs/screenshots/report-summary.png)
+
+![Report fix plan](docs/screenshots/report-fix-plan.png)
+
+![Report fix matrix](docs/screenshots/report-matrix.png)
+
 ## Run it
 
 ```bash
@@ -187,4 +205,5 @@ mvs/ai.py             model clients, mapping suggestions, keychain storage
 mvs/demo_cves.json    sample CVE records for --demo
 data/iocs.json        your own known-bad hashes
 tests/test_mvs.py     tests
+scripts/screenshots.py  regenerates docs/screenshots from the demo run
 ```
