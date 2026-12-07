@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+reports/
+data/cvedb.sqlite*
+data/feeds/
+build/
+dist/
+data/ai_settings.json
+data/user_products.json
+.DS_Store
+.claude/
