@@ -1,7 +1,10 @@
 # PyInstaller build for the desktop window: MacVulCheck.app.
-#   python3 -m PyInstaller --noconfirm MacVulCheck.spec
+#   scripts/build_app.sh                               (release: universal2)
+#   python3 -m PyInstaller --noconfirm MacVulCheck.spec  (this Mac's architecture)
 # Output: dist/MacVulCheck.app. Data and reports live in
 # ~/Library/Application Support/MacVulCheck.
+
+import os
 
 from mvs import __version__
 
@@ -26,6 +29,7 @@ exe = EXE(
     name='MacVulCheck',
     console=False,
     upx=False,
+    target_arch=os.environ.get('MVS_TARGET_ARCH'),
 )
 coll = COLLECT(exe, a.binaries, a.datas, name='MacVulCheck', upx=False)
 app = BUNDLE(
