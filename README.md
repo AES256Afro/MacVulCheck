@@ -34,9 +34,9 @@ Exit code: 0 nothing urgent, 2 something urgent (a critical or actively exploite
 
 Three ways to open it:
 
-- `MacVulCheck.app`, built from this folder (below). Its CVE database and reports live in `~/Library/Application Support/MacVulCheck`.
+- `MacVulCheck.app` from the [GitHub release](https://github.com/AES256Afro/MacVulCheck/releases/latest) (`MacVulCheck-<version>-macos-arm64.zip`, Apple silicon only): unzip, move it to /Applications, then right-click it and choose Open the first time, since it is not notarised. No Python needed. Its CVE database and reports live in `~/Library/Application Support/MacVulCheck`.
 - `python3 MacVulCheck.pyw` in this folder. Database and reports stay in `data/` and `reports/` here.
-- Build the app yourself (needs `pip3 install pyinstaller`): `python3 -m PyInstaller --noconfirm MacVulCheck.spec`, output in `dist/MacVulCheck.app`. Copy it to /Applications. It is not signed with a Developer ID, so the first time, right-click it and choose Open.
+- Build the app yourself (needs `pip3 install pyinstaller`): `python3 -m PyInstaller --noconfirm MacVulCheck.spec`, output in `dist/MacVulCheck.app`. Copy it to /Applications.
 
 The window needs a Python with Tk 8.6 or newer: python.org's installer has it; Homebrew's needs `brew install python-tk`. Apple's `/usr/bin/python3` ships an old Tk that draws blank windows.
 
