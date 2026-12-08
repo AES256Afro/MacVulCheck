@@ -111,6 +111,8 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | usability | 5 | 1 | 1 | 0 | no |
 | 3 | visual | 5 | 0 | 0 | 0 | yes |
 | 3 | readability | 4 | 10 | 10 | 0 | no |
+| 3 | optimization | 5 | 0 | 0 | 0 | yes |
+| 3 | usability | 6 | 1 | 1 | 0 | no |
 
 ### Stage 1 details
 
@@ -487,6 +489,11 @@ Readability #4 (fourth independent review, 8 items, plus 2 places where the text
 - The malware check's note offered sudo for "the system login items database", which it never reads; it now names only root's cron table.
 - `gui.notify` runs osascript by its full path from `macutil.tool`, like every other command.
 - Lint clean, 125 tests pass, window test passes outside the sandbox, demo and real-snapshot reports identical to before (timestamps masked).
+
+Optimization #5: clean. The offline check of this Mac's snapshot runs in 0.6 s end to end (0.96 s of it under the profiler is the matcher, already looked at in sweep 4); the window module imports in 61 ms.
+
+Usability #6
+- The CLI's error paths, which earlier sweeps had not walked: a missing `--inventory` file printed Python's "[Errno 2] No such file or directory" and a broken one printed the JSON parser's message, neither saying which option or file was at fault. `load_snapshot` now says "cannot read the inventory snapshot FILE: reason" and "FILE is not valid JSON (...)", and the not-a-snapshot message names the file. `test_snapshot_shapes_are_settled` checks all three (fails on the old code). The other paths read well: every part skipped, `--demo` with `--skip vulnerabilities`, `--scan custom` without a path, a missing `--scan-path`, and an empty data folder with `--no-network`.
 
 ## Plan and milestones
 

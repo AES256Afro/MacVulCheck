@@ -1148,8 +1148,14 @@ class CommandLine(unittest.TestCase):
                 self.assertTrue(all(isinstance(i, dict) for i in inv['software']))
             with open(path, 'w') as f:
                 json.dump({'os': {}, 'software': None}, f)
-            with self.assertRaises(ValueError):
+            with self.assertRaisesRegex(ValueError, 'not an inventory snapshot'):
                 load_snapshot(path)
+            with open(path, 'w') as f:
+                f.write('{')
+            with self.assertRaisesRegex(ValueError, r's\.json is not valid JSON'):
+                load_snapshot(path)
+            with self.assertRaisesRegex(ValueError, r'cannot read the inventory snapshot .*missing\.json'):
+                load_snapshot(os.path.join(folder, 'missing.json'))
 
     def test_nothing_checked_is_a_failure(self):
         import macvulnscan

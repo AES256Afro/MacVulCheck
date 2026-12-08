@@ -328,10 +328,15 @@ def save_snapshot(inventory, path):
 
 
 def load_snapshot(path):
-    with open(path, 'r', encoding='utf-8') as f:
-        inv = json.load(f)
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            inv = json.load(f)
+    except OSError as err:
+        raise ValueError('cannot read the inventory snapshot %s: %s' % (path, err.strerror or err)) from err
+    except ValueError as err:
+        raise ValueError('%s is not valid JSON (%s)' % (path, err)) from err
     if not isinstance(inv, dict) or not isinstance(inv.get('software'), list):
-        raise ValueError('not an inventory snapshot (needs a "software" list)')
+        raise ValueError('%s is not an inventory snapshot (needs a "software" list)' % path)
     # Snapshots can be written by hand or by other tools: settle the shapes here
     # so the rest of the run can trust them.
     os_info = inv.get('os') if isinstance(inv.get('os'), dict) else {}
