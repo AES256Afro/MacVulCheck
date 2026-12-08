@@ -13,6 +13,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -21,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from mvs import (actions, ai, cve_fetcher, fix_matrix, hardening, malware_scan, matcher, plural,  # noqa: E402
                  report, virus_scan)
 from mvs.cve_fetcher import CveStore, FeedSync, MemoryStore, trim_cve  # noqa: E402
-from mvs.inventory import DEMO_INVENTORY, describe_os, parse_brew, parse_install_history  # noqa: E402
+from mvs.inventory import DEMO_INVENTORY, describe_os, parse_brew, parse_install_history, pick_receipts  # noqa: E402
 from mvs.matcher import Matcher, affected_status, parse_range  # noqa: E402
 from mvs.versioncmp import compare_versions, parse_cpe, version_in_range  # noqa: E402
 
@@ -425,6 +426,11 @@ class Inventory(unittest.TestCase):
             {'app': ['Foo Installer.app', {'target': 'Foo.app'}]}]}]})
         self.assertEqual(list(casks), ['foo'])
 
+    def test_helper_receipt_gives_way_to_the_app(self):
+        receipts = [app('Wireshark', '4.2.0', source='pkg'), app('Node.js', '22.1.0', source='pkg')]
+        kept = pick_receipts(receipts, [app('Wireshark', '4.6.2')])
+        self.assertEqual([r['name'] for r in kept], ['Node.js'])
+
     def test_install_history(self):
         entries = [{'displayName': 'macOS Sequoia 15.6.1', 'displayVersion': '15.6.1',
                     'date': __import__('datetime').datetime(2026, 9, 10, 8, 0)},
@@ -498,6 +504,9 @@ class FixPlan(unittest.TestCase):
         self.assertEqual(fix_matrix.combined_command([e]), 'brew upgrade git')
         e = entry()
         fix_matrix._fill_method(e, {'brew': '$(curl evil)', 'cask': ''})
+        self.assertEqual((e['method'], e['command']), ('manual', ''))
+        e = entry()
+        fix_matrix._fill_method(e, {'brew': 'zlib\n', 'cask': ''})
         self.assertEqual((e['method'], e['command']), ('manual', ''))
 
     def test_script_opens_software_update_once(self):
@@ -578,6 +587,48 @@ class Malware(unittest.TestCase):
         self.assertEqual(malware_scan.launch_program({'Program': '/opt/a'}), ('/opt/a', '/opt/a'))
         self.assertEqual(malware_scan.interpreted_target('/usr/bin/python3 -u /tmp/a.py'), '/tmp/a.py')
         self.assertEqual(malware_scan.interpreted_target('/opt/tool --flag'), '')
+        self.assertEqual(malware_scan.interpreted_target(['/bin/bash', '/tmp/my dir/x.sh']), '/tmp/my dir/x.sh')
+
+    def test_script_path_with_a_space_is_checked(self):
+        d = tempfile.mkdtemp(dir=os.environ.get('TMPDIR'))
+        self.addCleanup(__import__('shutil').rmtree, d)
+        script = os.path.join(d, 'my dir', 'x.sh')
+        os.makedirs(os.path.dirname(script))
+        open(script, 'w').close()
+        plist = {'Label': 'x', 'ProgramArguments': ['/bin/bash', script]}
+        with mock.patch.object(malware_scan, 'launch_items', lambda: [('user agent', '/x/x.plist', plist)]), \
+                mock.patch.object(malware_scan, 'in_hot_folder', lambda p: p == script):
+            s = malware_scan.MalwareScanner()
+            s.check_launch_items()
+        self.assertEqual([f['severity'] for f in s.findings], ['High'])
+
+    def test_cron_settings_are_not_jobs(self):
+        out = 'MAILTO=me@example.com\nPATH=/usr/bin:/bin\n0 * * * * /usr/local/bin/backup\n'
+        with mock.patch.object(malware_scan.macutil, 'run', lambda *a, **k: (True, out, '')), \
+                mock.patch.object(malware_scan.glob, 'glob', lambda p: []), \
+                mock.patch.object(malware_scan, 'open', side_effect=OSError, create=True):
+            s = malware_scan.MalwareScanner()
+            s.check_cron()
+        self.assertEqual(len(s.findings), 1)
+
+    def test_file_cap_stops_the_whole_check(self):
+        home = tempfile.mkdtemp(dir=os.environ.get('TMPDIR'))
+        self.addCleanup(__import__('shutil').rmtree, home)
+        for sub in ('Downloads', 'Desktop'):
+            os.makedirs(os.path.join(home, sub))
+            for i in range(3):
+                open(os.path.join(home, sub, 'f%d' % i), 'w').close()
+        with mock.patch.object(malware_scan, 'HOME', home):
+            s = malware_scan.MalwareScanner(max_files=1)
+            s.check_hot_files(set())
+        self.assertEqual(s.notes, ['File check stopped at 1 file.'])
+        self.assertEqual(s.stats['files'], 1)
+
+    def test_retitle_keeps_capitals(self):
+        self.assertEqual(malware_scan._retitle('Unsigned program in /Users/Shared: y', 'ad-hoc signed'),
+                         'Ad-hoc signed program in /Users/Shared: y')
+        self.assertEqual(malware_scan._retitle('Launch agent runs an unsigned program: x', 'tampered'),
+                         'Launch agent runs a tampered program: x')
 
     def test_hosts(self):
         h = malware_scan.parse_hosts(

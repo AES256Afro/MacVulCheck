@@ -1,0 +1,59 @@
+"""Opens the real window on the demo data and checks the results show.
+
+Skipped where no window server is reachable (an SSH session, a sandbox).
+"""
+import os
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import macvulnscan  # noqa: E402
+
+try:
+    import tkinter as tk
+except ImportError:  # a Python built without Tk
+    tk = None
+
+
+class Window(unittest.TestCase):
+    def setUp(self):
+        if tk is None:
+            self.skipTest('no Tk in this Python')
+        try:
+            self.root = tk.Tk()
+        except tk.TclError as e:
+            self.skipTest('no window server: %s' % e)
+        self.root.withdraw()
+        self.addCleanup(self.root.destroy)
+
+    def test_demo_result_fills_the_window(self):
+        from mvs import gui
+        app = gui.App(self.root)
+        app.active = True
+        with tempfile.TemporaryDirectory() as out:
+            outcome = macvulnscan.execute(macvulnscan.parse_args(['--demo', '--out', out]))
+            app.started = 0
+            with mock.patch.object(gui, 'notify') as notify, \
+                    mock.patch.object(gui.messagebox, 'showerror') as error:
+                app.finish('done', outcome)
+            error.assert_not_called()
+            notify.assert_not_called()
+            self.root.update_idletasks()
+            self.assertTrue(app.plan_tree.get_children())
+            # The demo checks software only; the other parts would read this Mac.
+            self.assertFalse(app.find_tree.get_children())
+            self.assertIn('were not checked', app.find_detail.get('1.0', 'end'))
+            self.assertEqual(app.tabs.index(app.tabs.select()), 0)
+            self.assertIn('Reports saved in', app.status.get())
+            # Every group row carries one of the short titles.
+            groups = [app.plan_tree.item(i, 'values')[0] for i in app.plan_tree.get_children()
+                      if 'group' in app.plan_tree.item(i, 'tags')]
+            self.assertTrue(groups)
+            self.assertTrue(all(any(g.startswith(s) for s in gui.SHORT_GROUPS.values()) for g in groups))
+
+
+if __name__ == '__main__':
+    unittest.main()

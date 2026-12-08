@@ -14,7 +14,7 @@ from . import plural
 from .versioncmp import compare_versions
 
 SEVERITY_RANK = {'Critical': 4, 'High': 3, 'Medium': 2, 'Low': 1}
-_BREW_NAME = re.compile(r'^[a-z0-9][a-z0-9.+@_\-/]*$')
+_BREW_NAME = re.compile(r'[a-z0-9][a-z0-9.+@_\-/]*')
 SOFTWARE_UPDATE_URL = 'x-apple.systempreferences:com.apple.Software-Update-Settings.extension'
 APP_STORE_UPDATES_URL = 'macappstore://showUpdatesPage'
 
@@ -185,8 +185,8 @@ def _fill_method(entry, first):
     # Each name is checked on its own: both end up in shell commands, and a snapshot
     # from another Mac (--inventory) can carry anything.
     formula, cask = first.get('brew') or '', first.get('cask') or ''
-    formula = formula if _BREW_NAME.match(formula) else ''
-    cask = cask if _BREW_NAME.match(cask) else ''
+    formula = formula if _BREW_NAME.fullmatch(formula) else ''
+    cask = cask if _BREW_NAME.fullmatch(cask) else ''
     if formula or cask:
         entry['method'] = 'brew'
         entry['brew'], entry['cask'] = formula, cask

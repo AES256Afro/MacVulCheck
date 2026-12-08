@@ -191,7 +191,7 @@ Apple patches the current macOS and the two releases before it. A Mac on an olde
 python3 -m unittest discover -s tests
 ```
 
-81 tests, no network or particular Mac state needed. The model client tests talk to a fake server on 127.0.0.1. The window tests are skipped on a Python without tkinter.
+97 tests, no network or particular Mac state needed. The model client tests talk to a fake server on 127.0.0.1. The window tests are skipped on a Python without tkinter, and the test that opens the window on the demo data is skipped where no window server is reachable (SSH, a sandbox).
 
 ## Layout
 
@@ -216,6 +216,7 @@ mvs/ai.py             model clients, mapping suggestions, keychain storage
 mvs/demo_cves.json    sample CVE records for --demo
 data/iocs.json        your own known-bad hashes
 tests/test_mvs.py     tests
+tests/test_window.py  opens the window on the demo data
 scripts/build_app.sh    universal2 release build and zip
 scripts/screenshots.py  regenerates docs/screenshots from the demo run
 ```

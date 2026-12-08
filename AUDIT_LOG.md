@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 2
-Current category / sweep: bugs #7
+Current category / sweep: bugs #8
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -70,6 +70,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 2 | security | 4 | 0 | 0 | 0 | yes (retired: 3 clean in a row) |
 | 2 | bugs | 5 | 1 | 1 | 0 | no |
 | 2 | bugs | 6 | 6 | 6 | 0 | no |
+| 2 | bugs | 7 | 7 | 7 | 0 | no |
 
 ### Stage 1 details
 
@@ -264,7 +265,38 @@ Bugs #6 (independent review of matcher.py and inventory.py)
 - A pkg receipt named "Wireshark" matched the Homebrew formula entry before the app entry, because pkg items skip the kind filter. Formula entries are now a fallback for pkg items.
 - (In the same commit: suggested settings in the window's findings list show their real severity, labelled "Suggested", and still sort below failed settings.)
 
+Bugs #7 (independent review of fix_matrix, report, hardening, cve_fetcher, malware_scan, virus_scan, CLI; each finding reproduced before fixing)
+- A Homebrew name ending in a newline (`zlib\n`) passed the shell-safety pattern, because `$` also matches before a final newline. The combined command then held a second line that Terminal would run. Now `fullmatch`. Added to `test_bad_brew_names_never_reach_a_command`.
+- A launch agent running `bash "/path/my dir/x.sh"` was never checked: the arguments were joined and split again, so the script path became `/path/my`. The script is now taken from the argument list. Test `test_script_path_with_a_space_is_checked`.
+- Two titles start with "Unsigned" and kept it when codesign found a tampered or ad-hoc signature. `_retitle` handles the capital. Test `test_retitle_keeps_capitals`.
+- Reaching the file cap stopped only the current folder, so the note repeated once per remaining folder and the file count passed the cap. Test `test_file_cap_stops_the_whole_check`.
+- `MAILTO=` and `PATH=` lines from `crontab -l` were reported as cron jobs (the filter covered only the files under /etc and /usr/lib). Test `test_cron_settings_are_not_jobs`.
+- `--since` help said "only keep CVEs from YEAR on", but the recent-changes feed brings older CVEs too and none are removed. The help now says what it does: which yearly feeds are downloaded.
+- Helper packages (Wireshark ChmodBPF, Docker vmnetd) added a second row with a stale version next to the app. `inventory.pick_receipts` drops a receipt when the app is installed. Test `test_helper_receipt_gives_way_to_the_app`. (Stage 2 M2.)
+- Also: `tests/test_window.py` (Stage 2 M1) and README test count and file list (M4).
+
 ## Plan and milestones
+
+### Stage 2 plan
+M1. Window smoke test in the suite
+- Goal: a change that breaks the window's result display fails a test, not only a manual look.
+- Tasks: `tests/test_window.py` opens `gui.App` on a hidden root, runs the demo, calls `finish`, checks the plan tree, the findings empty state, the selected tab, the status text and the group titles; skips where Tk cannot reach a window server.
+- Done when: it passes outside the sandbox and skips inside it. Status: done (bugs sweep 7).
+
+M2. Helper receipts do not shadow the app
+- Goal: Wireshark and Docker helper packages (ChmodBPF, vmnetd) do not add a second row with an old version next to the app.
+- Tasks: `inventory.pick_receipts` drops a receipt whose runtime name is already an installed app; several JDK receipts stay, as several JDKs can be installed at once.
+- Done when: `test_helper_receipt_gives_way_to_the_app` passes. Status: done (bugs sweep 7).
+
+M3. API key off the command line
+- Goal: the AI key never appears in `ps` while it is stored.
+- Tasks: pass it to `security -i` on stdin; test against the real login keychain with a dummy item.
+- Done when: a stored and read-back dummy key works. Status: HELD (changes how a credential is stored; see Held for approval).
+
+M4. Docs match the code
+- Goal: README file list, test count and window notes describe what ships.
+- Tasks: test count 97, `tests/test_window.py` listed, window behaviour section checked against gui.py.
+- Done when: the README numbers match `unittest` output. Status: done (bugs sweep 7).
 
 ## Close the Gaps
 

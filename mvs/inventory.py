@@ -149,7 +149,7 @@ class InventoryCollector:
             software.append(safari())
         casks, formulae = self._homebrew()
         _tag_casks(software, casks)
-        software += formulae + self._receipts() + self._python_frameworks()
+        software += formulae + pick_receipts(self._receipts(), software) + self._python_frameworks()
         software = _dedupe(software)
         return {'schema': 1, 'os': self._os_info(), 'software': software, 'updates': self._updates()}
 
@@ -263,6 +263,17 @@ def _tag_casks(apps, casks):
         if cask:
             a['cask'] = cask['token']
             a['brew_outdated'] = cask['outdated']
+
+
+def pick_receipts(receipts, apps):
+    """Receipts for runtimes whose app bundle is not installed.
+
+    Wireshark and Docker install helper packages (ChmodBPF, vmnetd) whose
+    versions stay put while the app updates itself, so the app's own version
+    is the one to check.
+    """
+    have = {a['name'].lower() for a in apps}
+    return [r for r in receipts if r['name'].lower() not in have]
 
 
 def _dedupe(items):

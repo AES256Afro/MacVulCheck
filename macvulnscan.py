@@ -48,7 +48,7 @@ def parse_args(argv=None):
     db.add_argument('--refresh', action='store_true',
                     help='download and re-import every NVD feed, even if unchanged')
     db.add_argument('--since', type=int, default=FIRST_YEAR, metavar='YEAR',
-                    help='only keep CVEs from YEAR on (default %d: all of them)' % FIRST_YEAR)
+                    help='download the yearly feeds from YEAR on (default %d: all of them); recent changes to older CVEs still arrive' % FIRST_YEAR)
     av = p.add_argument_group('scans')
     av.add_argument('--scan', choices=('quick', 'full', 'custom'),
                     help='run a ClamAV scan and wait for it (needs: brew install clamav)')
