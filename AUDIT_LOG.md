@@ -114,6 +114,8 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | optimization | 5 | 0 | 0 | 0 | yes |
 | 3 | usability | 6 | 1 | 1 | 0 | no |
 | 3 | visual | 6 | 1 | 1 | 0 | no |
+| 3 | new features | 6 | 0 | 0 | 0 | yes |
+| 3 | optimization | 6 | 0 | 0 | 0 | yes (retired: 3 clean in a row) |
 
 ### Stage 1 details
 
@@ -498,6 +500,10 @@ Usability #6
 
 Visual #6
 - The HTML report at phone width (375 px), which earlier sweeps had not looked at. The page itself does not scroll sideways (tables scroll inside their own frames), but in the fix matrix tables the "How" column was squeezed to about 114 px, so each row was up to 699 px tall, several screens per product. The last column of every prose table now has a minimum width of 18em (the commands table and number cells are left alone): matrix rows are at most 258 px, findings rows 153 px. At desktop width the matrix is unchanged and the findings table's tallest row drops from 132 to 111 px.
+
+New features #6: clean. The inventory reads both Applications folders (with a folder walk when system_profiler lists nothing), Homebrew, installer receipts, Python frameworks and pending Apple updates. Global npm and pip packages are not read; their advisories are filed per package ecosystem (OSV, GHSA) rather than as NVD CPEs, so this matcher could only guess by name. Carried to the Stage 4 review as a gap.
+
+Optimization #6: clean. Demo run 0.11 s, full test suite 0.85 s; the demo profile is led by writing the JSON report (0.04 s). Optimization retired (sweeps 4 to 6 clean).
 
 ## Plan and milestones
 
