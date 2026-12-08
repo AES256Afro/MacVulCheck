@@ -100,6 +100,8 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | new features | 3 | 2 | 2 | 0 | no |
 | 3 | readability | 3 | 8 | 8 | 0 | no |
 | 3 | visual | 3 | 1 | 1 | 0 | no |
+| 3 | usability | 3 | 1 | 1 | 0 | no |
+| 3 | quality of life | 3 | 0 | 0 | 0 | yes (retired: 3 clean in a row) |
 
 ### Stage 1 details
 
@@ -444,6 +446,11 @@ Readability #3 (independent review of everything changed in Stage 3; 8 items app
 
 Visual #3
 - Regenerated the README screenshots (the demo now has 561 findings). In them the Fix plan's group rows ("Homebrew (5)") were white bars across the dark list: their colour was a fixed light grey, while the list follows the system appearance. They now use the system colour `systemWindowBackgroundColor3` with `systemLabelColor` (#e7e7e7 band, black text in light mode; #363636, white text in dark), with the old fixed colours as a fallback for a Tk without those names. Window test passes outside the sandbox.
+
+Usability #3
+- Some settings report their current state as a sentence ("FileVault is Off.", "1 waiting: macOS 14.8."), so the sweep 1 row format gave "Now: FileVault is Off.. Goal: ...". The trailing full stop is dropped before the format. `test_findings_rows` uses such a value now (fails on the old code).
+
+Quality of life #3: clean. Other findings and AI help tabs on the demo at 1060x760: the action buttons follow the selected row (Run fix greyed for settings that need a person, Open Software Update offered), the AI tab explains what is sent where, saved mappings open from the tab. Quality of life retired (sweeps 1 to 3 clean).
 
 ## Plan and milestones
 

@@ -1570,7 +1570,7 @@ class Window(unittest.TestCase):
         'hardening': [
             {'status': 'pass', 'severity': 'High', 'title': 'ok', 'current': 'On'},
             {'id': 'filevault', 'status': 'fail', 'severity': 'Critical', 'title': 'FileVault is on',
-             'current': 'Off', 'why': 'Encrypts the disk.', 'steps': ['Turn it on.'],
+             'current': 'FileVault is Off.', 'why': 'Encrypts the disk.', 'steps': ['Turn it on.'],
              'commands': ['sudo fdesetup enable']},
             {'id': 'guest', 'status': 'warn', 'severity': 'High', 'title': 'Guest account is off', 'current': 'On',
              'caution': 'Guests lose access.'},
@@ -1610,7 +1610,7 @@ class Window(unittest.TestCase):
         self.assertEqual([r[0] for r in rows], ['Critical', 'High', 'Medium', 'High'])
         self.assertEqual(rows[3][1], 'Suggested')  # shown with its own severity, as in the report
         fv = rows[0]
-        self.assertEqual(fv[2], 'Now: Off. Goal: FileVault is on')
+        self.assertEqual(fv[2], 'Now: FileVault is Off. Goal: FileVault is on')  # one full stop
         self.assertIn('Terminal: sudo fdesetup enable', fv[4])
         self.assertEqual(rows[1][3], '/tmp/bad')
         # a warning is advice, so it ranks below real problems whatever its own severity

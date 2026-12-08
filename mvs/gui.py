@@ -152,7 +152,7 @@ def findings_rows(result):
             # Same severity as the report; the Area column says which ones are only suggested.
             rows.append((h['severity'], 'Setting' if h['status'] == 'fail' else 'Suggested',
                          # State first: a cut-off "FileVault is on (now: ..." reads as all clear.
-                         'Now: %s. Goal: %s' % (h['current'], h['title']),
+                         'Now: %s. Goal: %s' % ((h['current'] or '').rstrip('.'), h['title']),
                          h.get('why') or '', '\n'.join(how), actions.setting_action(h)))
     # A suggestion is advice, so it ranks with the Low findings whatever its own severity.
     rows.sort(key=lambda r: SEV_RANK.get('Low' if r[1] == 'Suggested' else r[0], 9))
