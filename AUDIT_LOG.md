@@ -9,7 +9,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 - [x] Stage 1: design and usability (quality of life retired after 9 sweeps; design, function and usability stopped at the 10-sweep limit)
 - [x] Stage 2: code, bug and security audit (code quality and security retired after sweep 4; bugs retired after sweep 21; plan M1, M2, M4 done, M3 HELD)
 - [ ] Stage 3: polish sweeps
-- [ ] Stage 4: midpoint review
+- [x] Stage 4: midpoint review (what you might be missing, 2 items built, 2 planned; audit-mural-midpoint.html)
 - [ ] Stage 5: re-audit
 - [ ] Stage 6: close the gaps
 - [ ] Stage 7: final mural
@@ -131,6 +131,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | visual | 10 | 0 | 0 | 0 | yes (cap of 10 reached; sweep 9 had one fix) |
 | 3 | new features | 10 | 0 | 0 | 0 | yes (retired: 3 clean in a row) |
 | 3 | readability | 7 | 3 | 3 | 0 | no |
+| 3 | readability | 8 | 1 | 1 | 0 | no |
 
 ### Stage 1 details
 
@@ -572,6 +573,20 @@ Readability #7 (seventh independent review, 3 items, all fixed)
 - The matcher comment on macOS records with no fixed version said that without a later update on record a CVE "counts as open"; with no update history at all the code drops it. The drop is intended (otherwise every open-ended macOS record is reported on a snapshot without history), so the comment and the report's Limits line now say so.
 - `check_ransomware` and `check_hot_files` repeated the same folder probe and depth-limited walk: one `_walk(base, depth)` generator now. A live malware check of this Mac gives the same findings, notes and file count before and after.
 - The window test's Return-binding check sat inside an unrelated scenario; it now stands before it.
+
+Readability #8 (eighth independent review, 1 item, fixed; 2 small comment fixes it mentioned also made)
+- `actions.malware_action` tested for "Launch item" and "Defence evasion" categories, which no check produces; a maintainer would look for a check that does not exist. Only "Autorun" stays.
+- The `fix_matrix` docstring said "one row per CVE" (rows are per finding: a CVE in one program); the `_WEB_APP` comment named only Chrome and Edge while the pattern also covers Brave and Chromium.
+
+## Stage 4: midpoint review
+
+### What you might be missing
+1. Nothing told you what changed between two checks. Every run writes a JSON report, but the next run never looked at it, so "is this new?" needed a manual diff. Built (1426111): each run compares its open CVEs with the newest earlier report of the same Mac and kind of run in the same folder and says "Since the check of DATE: N new open CVEs, M closed" in the terminal, the HTML report, the window's Summary heading and `meta.since_last` in the JSON. Test `test_compare_with_previous_report`.
+2. No CI. The 128 tests ran only when someone ran them. Built (5854e6b): `.github/workflows/tests.yml` runs pyflakes and the suite on macOS with Python 3.9 and 3.14 on every push and pull request. It first runs when the held push goes out.
+3. The README promises Python 3.8. Checked: every file parses with the 3.8 grammar, and the suite and demo pass on the Mac's own Python 3.9.6. 3.8 itself is not installed here and has no arm64 build on GitHub's macOS runners, so CI starts at 3.9.
+4. Python and Node packages are not checked (the Limits section says so). Their advisories are filed per package ecosystem (OSV, GitHub advisories), not as NVD CPEs. Planned as Stage 5 milestone M5.
+5. A check runs only when someone starts it. Planned as Stage 5 milestone M6: a launchd job file the user can load themselves, so nothing is installed for them.
+6. Two items wait for your approval and are listed under Held: pushing the local commits, and moving the AI key off the `security` command line (M3).
 
 ## Plan and milestones
 

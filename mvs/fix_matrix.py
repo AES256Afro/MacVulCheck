@@ -2,7 +2,7 @@
 
 Two views of the same data:
 
-  * the fix matrix: one row per CVE, worst first, with the action that closes it
+  * the fix matrix: one row per finding (a CVE in one program), worst first, with the action that closes it
   * the fix plan: one entry per product, because one update usually closes
     many CVEs at once
 

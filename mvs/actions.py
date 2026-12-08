@@ -118,10 +118,8 @@ def malware_action(finding):
     if path and os.path.exists(path):
         # Reveal only selects the file in Finder; nothing is opened or run.
         return _action(open=('Show in Finder', path, True))
-    if finding.get('category') in ('Autorun', 'Launch item'):
+    if finding.get('category') == 'Autorun':
         return _action(open=LOGIN_ITEMS)
-    if finding.get('category') == 'Defence evasion':
-        return _action(open=PRIVACY_SECURITY)
     return _action()
 
 

@@ -339,7 +339,7 @@ PRODUCTS = [
     P(r'^notion$', [('notion', 'notion')], _SELF_UPDATING, pub=r'^notion', src='app'),
 ]
 
-# Chrome and Edge install web apps as small app bundles in ~/Applications/Chrome Apps.
+# Chrome, Edge, Brave and Chromium install web apps as small app bundles in ~/Applications/<browser> Apps.
 _WEB_APP = re.compile(r'/(Chrome|Edge|Brave Browser|Chromium) Apps(\.localized)?/', re.I)
 
 

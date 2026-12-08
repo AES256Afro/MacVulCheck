@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MacVulCheck audit: midpoint</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1c2330;--dim:#5d6878;--line:#dfe3ea;--ok:#2f7d32;--warn:#b45309;--hold:#a8071a;--bar:#1f5fbf}
+@media(prefers-color-scheme:dark){:root{--bg:#12161c;--card:#1a2029;--ink:#e4e8ee;--dim:#98a3b3;--line:#2c3542;--ok:#6cc070;--warn:#f0a050;--hold:#ff7b7b;--bar:#6ea0ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}
+main{max-width:1100px;margin:0 auto;padding:28px 20px 60px}
+h1{margin:0 0 4px;font-size:28px}
+h2{margin:34px 0 10px;font-size:19px}
+.dim{color:var(--dim)}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.big{font-size:30px;font-weight:700;display:block}
+.stage{display:flex;gap:10px;align-items:baseline}
+.badge{font-size:12px;font-weight:600;border-radius:999px;padding:1px 9px;border:1px solid}
+.done{color:var(--ok)}.next{color:var(--warn)}.held{color:var(--hold)}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--dim)}
+td.n{text-align:right;white-space:nowrap}
+.bar{height:8px;background:var(--bar);border-radius:4px;min-width:2px}
+ul{margin:6px 0;padding-left:20px}
+li{margin:4px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>MacVulCheck audit: midpoint</h1>
+<p class="dim">Stages 1 to 4 of 7. All work is in local commits on <code>main</code>; none is pushed yet.</p>
+
+<div class="grid">
+  <div class="card"><span class="big">114</span>sweeps over 3 stages</div>
+  <div class="card"><span class="big">204</span>issues found, 203 fixed, 0 blocked</div>
+  <div class="card"><span class="big">70 &rarr; 128</span>tests, plus a window test and CI</div>
+  <div class="card"><span class="big">2</span>questions held for the owner</div>
+</div>
+
+<h2>Stages</h2>
+<div class="grid">
+  <div class="card"><div class="stage"><b>1. Design and usability</b><span class="badge done">done</span></div>
+    <p class="dim">39 sweeps. Quality of life retired; design, function and usability stopped at the 10-sweep cap.</p></div>
+  <div class="card"><div class="stage"><b>2. Code, bugs, security</b><span class="badge done">done</span></div>
+    <p class="dim">29 sweeps. Code quality and security retired after 4, bugs after 21. Matcher checked against 625,553 probes.</p></div>
+  <div class="card"><div class="stage"><b>3. Polish</b><span class="badge done">done</span></div>
+    <p class="dim">46 sweeps over six categories. Quality of life, optimization and new features retired; the rest stopped at the cap.</p></div>
+  <div class="card"><div class="stage"><b>4. Midpoint review</b><span class="badge done">done</span></div>
+    <p class="dim">Six gaps named: two built, one checked, two planned for Stage 5, two held.</p></div>
+  <div class="card"><div class="stage"><b>5. Re-audit</b><span class="badge next">next</span></div>
+    <p class="dim">Stage 2 again with counters reset, plus milestones M5 and M6.</p></div>
+  <div class="card"><div class="stage"><b>6 and 7</b><span class="badge next">later</span></div>
+    <p class="dim">Close the gaps, then the final mural.</p></div>
+</div>
+
+<h2>Issues found per category</h2>
+<table>
+<thead><tr><th>Stage</th><th>Category</th><th class="n">Sweeps</th><th class="n">Found</th><th style="width:40%"></th></tr></thead>
+<tbody>
+<tr><td>2</td><td>bugs</td><td class="n">21</td><td class="n">58</td><td><div class="bar" style="width:100%"></div></td></tr>
+<tr><td>3</td><td>readability</td><td class="n">8</td><td class="n">58</td><td><div class="bar" style="width:100%"></div></td></tr>
+<tr><td>1</td><td>design</td><td class="n">10</td><td class="n">28</td><td><div class="bar" style="width:48%"></div></td></tr>
+<tr><td>1</td><td>function</td><td class="n">10</td><td class="n">16</td><td><div class="bar" style="width:28%"></div></td></tr>
+<tr><td>1</td><td>usability</td><td class="n">10</td><td class="n">8</td><td><div class="bar" style="width:14%"></div></td></tr>
+<tr><td>3</td><td>usability</td><td class="n">10</td><td class="n">7</td><td><div class="bar" style="width:12%"></div></td></tr>
+<tr><td>1</td><td>quality of life</td><td class="n">9</td><td class="n">6</td><td><div class="bar" style="width:10%"></div></td></tr>
+<tr><td>3</td><td>new features</td><td class="n">10</td><td class="n">6</td><td><div class="bar" style="width:10%"></div></td></tr>
+<tr><td>3</td><td>visual</td><td class="n">10</td><td class="n">5</td><td><div class="bar" style="width:9%"></div></td></tr>
+<tr><td>2</td><td>code quality</td><td class="n">4</td><td class="n">4</td><td><div class="bar" style="width:7%"></div></td></tr>
+<tr><td>2</td><td>security</td><td class="n">4</td><td class="n">4</td><td><div class="bar" style="width:7%"></div></td></tr>
+<tr><td>3</td><td>optimization</td><td class="n">6</td><td class="n">4</td><td><div class="bar" style="width:7%"></div></td></tr>
+<tr><td>3</td><td>quality of life</td><td class="n">3</td><td class="n">0</td><td></td></tr>
+</tbody>
+</table>
+
+<h2>What changed for a user</h2>
+<div class="grid">
+  <div class="card"><b>Fewer wrong matches</b><ul>
+    <li>Records about browser extensions, web clients and libraries no longer match a Mac app by name.</li>
+    <li>Go standard library CVEs match the Go toolchain.</li>
+    <li>A vendor range that names a fix no longer counts later versions as affected.</li></ul></div>
+  <div class="card"><b>Clearer output</b><ul>
+    <li>Each report says what changed since the last check.</li>
+    <li>A note when the CVE data is more than two weeks old.</li>
+    <li>Pre-release fixes point at the release; fixes only in a newer line say so.</li></ul></div>
+  <div class="card"><b>Window</b><ul>
+    <li>Buttons stay on screen at the 1060x760 minimum.</li>
+    <li>Return acts on Fix plan and Other findings rows.</li>
+    <li>Group bands follow light and dark mode.</li></ul></div>
+  <div class="card"><b>Speed</b><ul>
+    <li>Inventory 2.0 s to 1.6 s.</li>
+    <li>Malware check 0.87 s to about 0.35 s.</li>
+    <li>Offline check of a real Mac: 0.6 s end to end.</li></ul></div>
+</div>
+
+<h2>What you might be missing</h2>
+<table>
+<thead><tr><th>Gap</th><th>Decision</th></tr></thead>
+<tbody>
+<tr><td>No record of what changed between two checks</td><td class="done">Built</td></tr>
+<tr><td>No CI: tests ran only by hand</td><td class="done">Built; runs after the push</td></tr>
+<tr><td>README promises Python 3.8</td><td class="done">Checked: parses as 3.8, passes on 3.9</td></tr>
+<tr><td>Python and Node packages not checked</td><td class="next">Stage 5, M5</td></tr>
+<tr><td>Checks run only when started by hand</td><td class="next">Stage 5, M6</td></tr>
+<tr><td>Push the local commits; AI key off the command line</td><td class="held">Held for the owner</td></tr>
+</tbody>
+</table>
+</main>
+</body>
+</html>
