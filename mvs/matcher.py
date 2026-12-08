@@ -551,6 +551,9 @@ def _in_range(version, r):
     return True
 
 
+_NOT_LISTED = 'all versions not listed as fixed'
+
+
 def affected_status(version, entry):
     """Decide one vendor "affected" entry for an installed version.
 
@@ -564,8 +567,10 @@ def affected_status(version, entry):
             return r['status'], _detail(r)
     default = entry.get('default') or 'unknown'
     if default == 'affected' and (ranges or not entry.get('versions')):
-        return 'affected', {'range': 'all versions not listed as fixed', 'fixed': '',
-                            'fix_exact': False, 'inferred': False}
+        # Versions were listed and this one is not among them: affected only
+        # by the record's default, so it is a guess.
+        return 'affected', {'range': _NOT_LISTED, 'fixed': '',
+                            'fix_exact': False, 'inferred': bool(ranges)}
     if default == 'unknown' and ranges and all(r['status'] == 'unaffected' for r in ranges):
         # Mozilla's dialect: only the fixed lines are listed ("153.0.3 and up",
         # "140.9 within 140.*"). Anything older than the newest fix and not
@@ -879,6 +884,7 @@ class Matcher:
     def _eval_affected(self, cve, target):
         names = target['vendor_names'] if target['kind'] == 'os' else target['keys']
         best = None
+        cleared = False
         for entry in cve.get('affected') or []:
             key = name_key(entry['vendor'], entry['product'])
             if key not in names:
@@ -890,6 +896,8 @@ class Matcher:
             if not _platform_ok(entry.get('platforms')):
                 continue
             status, detail = affected_status(target['version'], entry)
+            if status == 'unaffected':
+                cleared = True
             if status != 'affected' or not detail:
                 continue
             if target['confidence'] == 'name' and _scheme_differs(
@@ -900,6 +908,11 @@ class Matcher:
                               detail['range'] == 'all versions' or not entry.get('versions')))
             if best is None or (detail['fix_exact'] and not best['fix_exact']):
                 best = detail
+        # Enrichment entries often say "default affected" next to a few exact
+        # versions; when another entry for the product clears this version,
+        # that guess loses.
+        if best and cleared and best['range'] == _NOT_LISTED:
+            return None
         return best
 
     # ----------------------------------------------------------- finding -----

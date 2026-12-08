@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 2
-Current category / sweep: bugs #10
+Current category / sweep: bugs #11
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -73,6 +73,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 2 | bugs | 7 | 7 | 7 | 0 | no |
 | 2 | bugs | 8 | 6 | 6 | 0 | no |
 | 2 | bugs | 9 | 2 | 2 | 0 | no |
+| 2 | bugs | 10 | 1 | 1 | 0 | no |
 
 ### Stage 1 details
 
@@ -289,6 +290,11 @@ Bugs #9 (regression review of every code change in Stage 2; version ordering che
 - Sweep 6 made "all versions not listed as fixed" unbounded, but `affected_status` gives that text both for an entry with no versions and for one whose fixed lines the installed version misses. Old records with real fixed lines aged out as unversioned. Only an entry with no versions is unbounded now. Added to `test_vendor_record_without_versions_ages_out`.
 - Sweep 7 passed the argument list to `interpreted_target`, so `sh -c "/x/agent --daemon"` gave the whole command string as the path, which does not exist, and the agent was skipped. A command string is split again when it is not an existing path. Added to `test_launch_helpers`.
 
+Bugs #10 (end to end: a real offline check of this Mac outside the sandbox, results kept out of the repo, every odd result traced to its CVE record)
+- Go 1.27.4 was "confirmed" vulnerable to CVE-2024-24787 (fixed in 1.22.3). The record holds two entries: the Go project's own (default unaffected, affected below 1.22.3) and an enrichment entry listing 1.21.0 and 1.22 as affected with default "affected". The second won. Now a verdict that rests only on a record's default is labelled "likely", and it is dropped when another entry for the product clears the version. Test `test_default_affected_is_a_guess`. On this Mac's snapshot the only change was that finding.
+- Checked and left: Python 3.14.7 told to go to 3.16.0 is what PSF's records say until backport ranges are added; libssh2 "after 1.11.1" is NVD's open range; Firefox counts were checked in Stage 1.
+- For Stage 3: the Go project names packages (`Go toolchain / cmd/go`, `Go standard library / net/http`), which the `go` map entry does not cover; some CVEs say "On Windows" only in the description and still match.
+
 ## Plan and milestones
 
 ### Stage 2 plan
@@ -309,7 +315,7 @@ M3. API key off the command line
 
 M4. Docs match the code
 - Goal: README file list, test count and window notes describe what ships.
-- Tasks: test count 99, `tests/test_window.py` listed, window behaviour section checked against gui.py.
+- Tasks: test count 100, `tests/test_window.py` listed, window behaviour section checked against gui.py.
 - Done when: the README numbers match `unittest` output. Status: done (bugs sweep 7).
 
 ## Close the Gaps

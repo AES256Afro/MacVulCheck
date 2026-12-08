@@ -420,6 +420,17 @@ class Matching(unittest.TestCase):
         cves = [aff_cve('CVE-OLD', 'Microsoft', 'Edge', fixed, published='2023-05-12', default='affected')]
         self.assertEqual(ids(match(cves, inv(app('Microsoft Edge', '120.0.1.1')))), ['CVE-OLD'])
 
+    def test_default_affected_is_a_guess(self):
+        points = [{'v': '1.21.0', 'status': 'affected'}, {'v': '1.22', 'status': 'affected'}]
+        cve = aff_cve('CVE-G', 'golang', 'go', points, default='affected')
+        r = match([cve], inv(app('go', '1.27.4', source='brew', brew='go')))
+        self.assertEqual([f['confidence'] for f in r['findings']], ['likely'])
+        # The project's own entry in the same record clears this version.
+        cve['affected'].append({'vendor': 'golang', 'product': 'go', 'default': 'unaffected',
+                                'versions': [{'v': '0', 'status': 'affected', 'lt': '1.22.3'}]})
+        self.assertEqual(ids(match([cve], inv(app('go', '1.27.4', source='brew', brew='go')))), [])
+        self.assertEqual(ids(match([cve], inv(app('go', '1.22.0', source='brew', brew='go')))), ['CVE-G'])
+
     def test_numbers_in_a_hand_written_inventory(self):
         r = match([], {'software': [{'name': 'VLC', 'version': 3.0, 'source': 'app'}, 'junk'],
                        'os': {'version': 15.6}})
