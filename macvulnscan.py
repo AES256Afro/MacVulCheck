@@ -276,7 +276,7 @@ def execute(args):
 
     result = {'meta': {'tool': 'MacVulCheck', 'version': __version__,
                        'generated': datetime.now().strftime('%Y-%m-%d %H:%M'),
-                       'host': platform.node() if live else ('sample Mac' if args.demo else 'snapshot'),
+                       'host': platform.node().split('.')[0] if live else ('sample Mac' if args.demo else 'snapshot'),
                        'os_label': os_label(inventory['os']), 'mode_note': mode_note,
                        'root': macutil.is_root() if live else False, 'notes': notes},
               'inventory': inventory, 'vulnerabilities': None, 'virus': None, 'malware': None,

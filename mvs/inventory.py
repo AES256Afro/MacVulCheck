@@ -208,7 +208,8 @@ class InventoryCollector:
             info = macutil.read_plist(path)
             version = str(info.get('CFBundleVersion') or info.get('CFBundleShortVersionString') or '')
             if re.match(r'^\d+\.\d+\.\d+', version):
-                out.append({'name': 'Python %s (python.org)' % version, 'version': version,
+                # The version has its own column; the name keeps only the line, as the folder does.
+                out.append({'name': 'Python %s (python.org)' % '.'.join(version.split('.')[:2]), 'version': version,
                             'publisher': 'Python Software Foundation', 'source': 'pkg',
                             'path': os.path.dirname(os.path.dirname(path)), 'bundle_id': ''})
         return out
@@ -330,7 +331,7 @@ DEMO_INVENTORY = {
         _app('Google Chrome', '115.0.5790.102', 'Google LLC'),
         _app('Microsoft Word', '16.79', 'Microsoft Corporation'),
         _app('Node.js', '18.12.0', 'Node.js Foundation', source='pkg'),
-        _app('Python 3.9.0 (python.org)', '3.9.0', 'Python Software Foundation', source='pkg'),
+        _app('Python 3.9 (python.org)', '3.9.0', 'Python Software Foundation', source='pkg'),
         _app('Safari', '17.2', 'Apple'),
         _app('VLC', '3.0.16', 'VideoLAN', cask='vlc'),
         _app('zoom.us', '5.13.0', 'Zoom Video Communications, Inc.'),

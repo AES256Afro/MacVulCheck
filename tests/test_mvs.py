@@ -259,6 +259,10 @@ class ProductMap(unittest.TestCase):
         t, _row = m._app_target(app('Python 3.13.14 (python.org)', '3.13.14', source='pkg'))
         self.assertEqual(t['version'], '3.13.14')
         self.assertIn('python:python', t['keys'])
+        t, _row = m._app_target(app('Python 3.13 (python.org)', '3.13.14', source='pkg'))  # the name the inventory now gives
+        self.assertIn('python:python', t['keys'])
+        t, _row = m._app_target(app('Docker', '4.87.0'))
+        self.assertEqual(t['keys'], {'docker:desktop', 'docker:dockerdesktop'})
         t, _row = m._app_target(app('git', '2.50.1', 'Homebrew', source='brew', brew='git'))
         self.assertIn('gitscm:git', t['keys'])
 

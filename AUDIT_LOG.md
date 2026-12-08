@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 1
-Current category / sweep: design #9
+Current category / sweep: design #10
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -49,6 +49,10 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 1 | quality of life | 8 | 0 | 0 | 0 | yes |
 | 1 | function | 8 | 3 | 3 | 0 | no |
 | 1 | usability | 8 | 1 | 1 | 0 | no |
+| 1 | design | 9 | 2 | 2 | 0 | no |
+| 1 | quality of life | 9 | 0 | 0 | 0 | yes (retired: 3 clean in a row) |
+| 1 | function | 9 | 1 | 1 | 0 | no |
+| 1 | usability | 9 | 0 | 0 | 0 | yes |
 
 ### Stage 1 details
 
@@ -167,6 +171,17 @@ Function #8
 
 Usability #8
 - The report's "no scan" line only gave command-line flags, though most people run the window. It now says to pick a ClamAV scan in the window, gives the brew command, and lists the flags second.
+
+Design #9 (the real report from this Mac, viewed locally and not kept)
+- The report header printed the full network host name (a VPN domain on this Mac). A report is meant to be shared, so it now uses the short name, as the window title bar already did.
+- python.org installs were named "Python 3.14.7 (python.org)" and then "installed: 3.14.7" under it. The name now carries only the release line ("Python 3.14 (python.org)", matching the framework folder); the product map accepts both forms, so older snapshots still match. Test extended in `test_versions_and_keys`.
+
+Quality of life #9: clean. Retired after sweeps 7, 8 and 9.
+
+Function #9
+- Docker.app (Docker Desktop 4.x) had no product map entry, so it was matched by name against Docker Engine records (18.x, 19.x) and every release looked vulnerable to 8 old Engine CVEs. It now maps to `docker:desktop` and `docker:docker_desktop` and is compared by version; on this Mac that gave 5 real Desktop CVEs and dropped the 8 false name matches.
+
+Usability #9: clean.
 
 ## Plan and milestones
 

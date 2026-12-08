@@ -144,7 +144,7 @@ PRODUCTS = [
     P(r'^node\.js$', [('nodejs', 'node.js'), ('nodejs', 'node'), ('nodejs', 'nodejs')],
       'Install the current release of your Node.js line from nodejs.org.'),
     B('python', [('python', 'python'), ('Python Software Foundation', 'CPython')], line=2),
-    P(r'^python \d+\.\d+\.\d+\S* \(python\.org\)$', [('python', 'python'),
+    P(r'^python \d+\.\d+(\.\d+\S*)? \(python\.org\)$', [('python', 'python'),
                                                     ('Python Software Foundation', 'CPython')],
       'Install the current Python {major}.{minor} from python.org.', line=2),
     B('go', [('golang', 'go')], line=2),
@@ -245,6 +245,10 @@ PRODUCTS = [
     P(r'^burp suite', [('portswigger', 'burp_suite')], 'Help > Check for updates.', src='app'),
     P(r'^cursor$', [('anysphere', 'cursor')], _SELF_UPDATING, src='app'),
     # --- communication and remote access
+    # Docker.app is Docker Desktop (4.x); NVD files the Engine (18.x, 19.x) apart, and a
+    # name match against Engine ranges flags every Desktop release.
+    P(r'^docker( desktop)?$', [('docker', 'desktop'), ('docker', 'docker_desktop')],
+      'Docker menu > Check for updates, then Download and Restart.', src='app'),
     P(r'^zoom\.us$|^zoom( workplace)?$', [('zoom', 'zoom'), ('zoom', 'meetings'),
                                          ('zoom', 'workplace_desktop'), ('zoom', 'workplace')],
       'Zoom: zoom.us menu > Check for Updates.', version=_first_word, src='app'),
