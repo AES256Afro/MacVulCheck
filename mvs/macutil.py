@@ -6,6 +6,7 @@ import plistlib
 import xml.parsers.expat
 import re
 import subprocess
+import unicodedata
 import sys
 
 
@@ -177,13 +178,18 @@ def as_bool(value):
     return None
 
 
+def clean_name(text):
+    """A display name without invisible format characters: WhatsApp's starts with U+200E."""
+    return ''.join(c for c in str(text) if unicodedata.category(c) != 'Cf').strip()
+
+
 def bundle_info(app_path):
     """Name, version and bundle id of an .app from its Info.plist."""
     info = read_plist(os.path.join(app_path, 'Contents', 'Info.plist'))
     name = (info.get('CFBundleDisplayName') or info.get('CFBundleName') or
             os.path.splitext(os.path.basename(app_path.rstrip('/')))[0])
     version = str(info.get('CFBundleShortVersionString') or info.get('CFBundleVersion') or '').strip()
-    return {'name': str(name).strip(), 'version': version,
+    return {'name': clean_name(name), 'version': version,
             'bundle_id': str(info.get('CFBundleIdentifier') or ''),
             'executable': str(info.get('CFBundleExecutable') or '')}
 

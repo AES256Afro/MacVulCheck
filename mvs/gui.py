@@ -801,7 +801,11 @@ class App:
 
     def plan_selected(self, _event=None):
         sel = self.plan_tree.selection()
-        p = self.plan_rows.get(sel[0]) if sel else None
+        if not sel:
+            # Rebuilding the list after a new result clears the selection and
+            # fires this event late; the result's own text must stay.
+            return
+        p = self.plan_rows.get(sel[0])
         if not p:  # a group heading: leave no buttons live from the row picked before
             self._set_text(self.plan_detail, [('Select a program above.', None)])
             for b in (self.copy_one_button, self.run_one_button, self.open_one_button, self.explain_plan_button):

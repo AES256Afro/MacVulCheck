@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 2
-Current category / sweep: bugs #16
+Current category / sweep: bugs #17
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -79,6 +79,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 2 | bugs | 13 | 8 | 8 | 0 | no |
 | 2 | bugs | 14 | 2 | 2 | 0 | no |
 | 2 | bugs | 15 | 0 | 0 | 0 | yes |
+| 2 | bugs | 16 | 4 | 4 | 0 | no |
 
 ### Stage 1 details
 
@@ -334,6 +335,13 @@ Bugs #14 (differential check: the matcher before and after sweep 13 run on all 1
 
 Bugs #15: clean. The differential run repeated against the committed matcher: 0 of 625,553 probes differ from the reviewer's verified copy, so the sweep 14 code matches what was checked. Tests, lint and the demo pass; this Mac's snapshot gives the same findings as before sweep 13.
 
+Bugs #16 (fresh review of hardening parsers against this Mac's real output, XProtect parsing, the app walk, the report's JavaScript and window events)
+- Firefox ESR was never detected: current Firefox has no `channel-prefs.js` (the channel sits in a framework binary), so ESR installs were named "Firefox" and the ESR handling never ran. `application.ini`'s `SourceRepository` (`mozilla-esr140`) is now read as well. Checked on this Mac: `release`. Test `test_firefox_esr_from_application_ini`.
+- WhatsApp's display name starts with an invisible U+200E mark, so it missed its product map entry. Invisible format characters are removed from app names. Test `test_invisible_characters_leave_names`.
+- clamscan exits 2 when a folder under ~ is unreadable (macOS privacy controls), and the stale-definitions warning mentions "database": a scan that ran and found something was reported as failed with "no virus definitions". Exit 2 now counts as a finished scan unless the definitions really are missing, and says some folders could not be read. Tests in class `ClamAV` (a stand-in for clamscan; ClamAV is not installed here).
+- Rebuilding the plan list after a new result fired a late selection event that replaced "Software vulnerabilities were not checked" with "Select a program above". An empty selection now leaves the text alone. Added to `tests/test_window.py`.
+- Left open: macOS 27 has no release name in `inventory.NAMES`, and this Mac has no file that names it (the licence heading no longer does), so it shows as "macOS 27.2.1" without a name.
+
 ## Plan and milestones
 
 ### Stage 2 plan
@@ -354,7 +362,7 @@ M3. API key off the command line
 
 M4. Docs match the code
 - Goal: README file list, test count and window notes describe what ships.
-- Tasks: test count 110, `tests/test_window.py` listed, window behaviour section checked against gui.py.
+- Tasks: test count 114, `tests/test_window.py` listed, window behaviour section checked against gui.py.
 - Done when: the README numbers match `unittest` output. Status: done (bugs sweep 7).
 
 ## Close the Gaps

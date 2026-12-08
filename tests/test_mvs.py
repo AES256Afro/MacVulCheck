@@ -539,6 +539,21 @@ class Inventory(unittest.TestCase):
         kept = pick_receipts(receipts, [app('Wireshark', '4.6.2')])
         self.assertEqual([r['name'] for r in kept], ['Node.js'])
 
+    def test_firefox_esr_from_application_ini(self):
+        from mvs.inventory import firefox_channel
+        with tempfile.TemporaryDirectory() as d:
+            res = os.path.join(d, 'Firefox.app', 'Contents', 'Resources')
+            os.makedirs(res)
+            for repo, want in (('releases/mozilla-esr140', 'esr'), ('releases/mozilla-release', 'release')):
+                with open(os.path.join(res, 'application.ini'), 'w') as f:
+                    f.write('[App]\nVendor=Mozilla\nSourceRepository=https://hg.mozilla.org/%s\n' % repo)
+                self.assertEqual(firefox_channel(os.path.dirname(os.path.dirname(res))), want)
+
+    def test_invisible_characters_leave_names(self):
+        from mvs import macutil
+        self.assertEqual(macutil.clean_name('\u200eWhatsApp '), 'WhatsApp')
+        self.assertIsNotNone(matcher.find_entry(app(macutil.clean_name('\u200eWhatsApp'), '2.25')))
+
     def test_install_history(self):
         entries = [{'displayName': 'macOS Sequoia 15.6.1', 'displayVersion': '15.6.1',
                     'date': __import__('datetime').datetime(2026, 9, 10, 8, 0)},
@@ -942,6 +957,28 @@ class Reports(unittest.TestCase):
         self.assertIn('0 installed programs.', html)  # no macOS version, so macOS was not checked
         result['virus'] = {'findings': [{'severity': 'High', 'title': 'XProtect is off', 'fix': 'x'}]}
         self.assertEqual(report.first_steps(result)[0][:2], ('High', 'XProtect is off'))
+
+
+class ClamAV(unittest.TestCase):
+    def scan(self, code, out, err):
+        done = __import__('subprocess').CompletedProcess([], code, out.encode(), err.encode())
+        with mock.patch.object(virus_scan, 'find_clamscan', lambda: '/x/clamscan'), \
+                mock.patch.object(virus_scan, 'scan_targets', lambda k, p: [os.environ.get('TMPDIR') or '/tmp']), \
+                mock.patch.object(virus_scan.subprocess, 'run', lambda *a, **k: done):
+            return virus_scan.run_clam_scan('quick')
+
+    def test_unreadable_folders_do_not_fail_the_scan(self):
+        r = self.scan(2, '/x/a.zip: Eicar-Test-Signature FOUND\n',
+                      'LibClamAV Warning: *** The virus database is older than 7 days! ***\n'
+                      'ERROR: Can\'t open directory /Users/x/Library/Mail\n')
+        self.assertTrue(r['ok'])
+        self.assertEqual(len(r['hits']), 1)
+        self.assertIn('could not be read', r['message'])
+
+    def test_missing_definitions(self):
+        r = self.scan(2, '', 'LibClamAV Error: cli_loaddbdir(): No supported database files found in /x\n')
+        self.assertFalse(r['ok'])
+        self.assertIn('freshclam', r['message'])
 
 
 class Hostile(unittest.TestCase):

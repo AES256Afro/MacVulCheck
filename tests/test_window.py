@@ -53,6 +53,15 @@ class Window(unittest.TestCase):
                       if 'group' in app.plan_tree.item(i, 'tags')]
             self.assertTrue(groups)
             self.assertTrue(all(any(g.startswith(s) for s in gui.SHORT_GROUPS.values()) for g in groups))
+            # A row picked before the next result must not overwrite that result's text.
+            row = next(i for i in app.plan_tree.get_children() if i in app.plan_rows)
+            app.plan_tree.selection_set(row)
+            self.root.update()
+            outcome['result']['vulnerabilities'] = None
+            with mock.patch.object(gui, 'notify'):
+                app.finish('done', outcome)
+            self.root.update()
+            self.assertIn('not checked', app.plan_detail.get('1.0', 'end'))
 
 
 if __name__ == '__main__':

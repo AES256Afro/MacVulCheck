@@ -228,12 +228,18 @@ def run_clam_scan(kind='quick', path='', timeout=3600):
         return result
     result['seconds'] = int(time.time() - started)
     result['hits'] = parse_clam_output(p.stdout.decode('utf-8', 'replace'))
-    # clamscan exits 0 for clean, 1 for "virus found", 2 for an error.
-    result['ok'] = p.returncode in (0, 1)
+    # clamscan exits 0 for clean, 1 for "virus found", 2 for any error, and
+    # folders under ~ that macOS privacy controls hide are errors. A run with
+    # its definitions loaded still checked everything else.
     err = p.stderr.decode('utf-8', 'replace')
+    no_definitions = 'no supported database' in err.lower()
+    result['ok'] = p.returncode in (0, 1) or (p.returncode == 2 and not no_definitions
+                                               and (result['hits'] or "can't open" in err.lower()
+                                                    or 'access denied' in err.lower()))
     if result['ok']:
-        result['message'] = '%s.' % plural(len(result['hits']), 'infected file')
-    elif 'database' in err.lower():
+        result['message'] = '%s.%s' % (plural(len(result['hits']), 'infected file'),
+                                       ' Some folders could not be read.' if p.returncode == 2 else '')
+    elif no_definitions:
         result['message'] = 'ClamAV has no virus definitions yet. Run "freshclam" once, then scan again.'
     else:
         result['message'] = (err.strip().splitlines() or ['ClamAV failed.'])[-1][:300]

@@ -99,7 +99,7 @@ def parse_profiler_apps(items):
         if not _keep_app(path):
             continue
         info = macutil.bundle_info(path) if os.path.isdir(path) else {}
-        name = a.get('_name') or info.get('name') or ''
+        name = macutil.clean_name(a.get('_name') or info.get('name') or '')
         if path.endswith('/Firefox.app') and firefox_channel(path) == 'esr':
             name = 'Firefox ESR'
         out.append({
@@ -114,10 +114,20 @@ def parse_profiler_apps(items):
 
 def firefox_channel(app_path):
     """'esr' for Firefox ESR, which installs under the same name as Firefox."""
+    resources = os.path.join(app_path, 'Contents', 'Resources')
     try:
-        with open(os.path.join(app_path, 'Contents', 'Resources', 'defaults', 'pref', 'channel-prefs.js'),
+        with open(os.path.join(resources, 'defaults', 'pref', 'channel-prefs.js'),
                   'r', encoding='utf-8', errors='replace') as f:
             m = re.search(r'app\.update\.channel"\s*,\s*"([^"]+)"', f.read())
+        if m:
+            return m.group(1)
+    except OSError:
+        pass
+    # Newer builds keep the channel inside a framework binary; application.ini
+    # names the source tree instead: releases/mozilla-esr140.
+    try:
+        with open(os.path.join(resources, 'application.ini'), 'r', encoding='utf-8', errors='replace') as f:
+            m = re.search(r'^SourceRepository=.*/mozilla-(esr|release|beta)\d*\s*$', f.read(), re.M)
     except OSError:
         return ''
     return m.group(1) if m else ''
