@@ -128,17 +128,25 @@ _SECRETS = [re.compile(p) for p in (
     # Any option named for a secret: --auth-token, --client-secret, --passphrase, --authtoken (ngrok).
     # The word must stand alone in the option name, so --passive and --keychain stay.
     # A bare --key or -key names a file or key ID (openssl -key server.key, gpg --recv-key),
-    # as does any --*-file option; a path or a word like "option" after it is not a secret.
+    # as does any --*-file option. A path (two slashes, or ~/ or ./ first), a word like
+    # "option" or a setting word (--password-store basic, --auth none) is not a secret;
+    # one leading / is, as base64 keys start with it.
     r'(?i)((?:^|\s)--?(?![a-z0-9_-]{0,60}[-_]file(?:[ \t]|=))(?:(?:[a-z0-9-]{0,30}[-_])?(?:api[_-]?key|authtoken'
     r'|token|secret|pass(?:word|phrase)?|passwd|pwd|pw|pin|credentials?|auth|oauth2-bearer)|[a-z0-9-]{0,30}[-_]key)(?:[-_][a-z0-9-]{0,30})?'
-    r'(?:[ \t]+|=))(?![/~.]|(?:options?|arguments?|parameters?|flags?|allows?)\b)' + _VALUE,
+    r'(?:[ \t]+|=))(?!(?:~|\.\.?)/|/[^\s/]+/|(?:options?|arguments?|parameters?|flags?|allows?|basic|none|keychain'
+    r'|gnome-libsecret|kwallet\d*|auto|true|false|yes|no)(?![^\s"\'&;]))' + _VALUE,
     r'(?i)(\b(?:\w{0,40}_)?pass[ \t]*=[ \t]*)' + _VALUE,
     # STRIPE_KEY=, GITHUB_AUTH=, ?key= and ?jwt= in a URL, pw= in form data. Bare key= only in a URL.
     r'(?i)(\b\w{1,40}_(?:key|auth|jwt|pw|pin)["\']?[ \t]*=[ \t]*)' + _VALUE,
     r'(?i)([?&](?:key|auth|jwt|token|access_token|api_?key|pw|password|secret|sig)=)[^&\s"\']+',
     r'(?i)(\bpw[ \t]*=[ \t]*)' + _VALUE,
     # Authorization has its own rule above, which keeps the scheme word.
-    r'(?i)(-H[ \t]*["\']?(?!(?:proxy-)?authorization:)[\w-]{0,40}(?:auth|token|key|secret)[\w-]{0,40}:[ \t]*)[^\s"\'][^"\'\n]*',
+    # Quoted, the header value runs to the quote; unquoted, it is one word, so CVE text
+    # that names a header keeps the rest of its sentence.
+    r'(?i)((?:^|\s)-H[ \t]*["\'](?!(?:proxy-)?authorization:)[\w-]{0,40}(?:auth|token|key|secret)[\w-]{0,40}:[ \t]*)'
+    r'[^\s"\'][^"\'\n]*',
+    r'(?i)((?:^|\s)-H[ \t]*(?!(?:proxy-)?authorization:)[\w-]{0,40}(?:auth|token|key|secret)[\w-]{0,40}:[ \t]*)'
+    r'(?=[^\s"\']{0,200}\d)[^\s"\']+',
     r'(\bngrok\b[^|;\n]{0,40}?\bauthtoken[ \t]+)\S+',
     r'(\bsecurity\s+add-\w+-password\b[^|;\n]{0,300}?\s-w[ \t]*)\S+',
     r'(\bmongo\w{0,20}\b[^|;\n]{0,200}?\s(?:-p|--password)[ \t=]+)\S+',

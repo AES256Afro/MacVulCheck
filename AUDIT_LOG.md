@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 5
-Current category / sweep: re-audit (bugs, code quality, security), sweep 7
+Current category / sweep: Stage 5 closed (bugs, code quality and security each stopped at the 10-sweep cap); Stage 6
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -10,7 +10,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 - [x] Stage 2: code, bug and security audit (code quality and security retired after sweep 4; bugs retired after sweep 21; plan M1, M2, M4 done, M3 HELD)
 - [x] Stage 3: polish sweeps (quality of life, optimization and new features retired; readability, usability and visual stopped at the 10-sweep cap)
 - [x] Stage 4: midpoint review (what you might be missing, 2 items built, 2 planned; audit-mural-midpoint.html)
-- [ ] Stage 5: re-audit
+- [x] Stage 5: re-audit (bugs, code quality and security stopped at the 10-sweep cap; M5 and M6 done, M3 HELD)
 - [ ] Stage 6: close the gaps
 - [ ] Stage 7: final mural
 
@@ -163,6 +163,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 5 | bugs | 10 | 6 | 6 | 0 | cap reached |
 | 5 | security | 9 | 9 | 8 | 0 | no (one left as is: data folder makedirs before the link check) |
 | 5 | code quality | 10 | 19 | 19 | 0 | no, cap reached |
+| 5 | security | 10 | 6 | 6 | 0 | no, cap reached (small parts left as is, see notes) |
 
 ### Stage 1 details
 
@@ -777,6 +778,15 @@ Code quality #10 (on e9b2d9f; independent review on a `git archive` copy; demo o
 - `unused_stamp` creates the JSON with mode 0o666 before the umask, like the other report files; `write_json` spells its folder like `new_file`.
 - Tests: each command list has the comment for what it holds; the temp-folder, nohup and interpreter rules are checked by their reason text; the redaction test has one removal list and one keep list; the report name reservation has its own test, `test_report_name_is_reserved`. 162 tests.
 - This log: the security #9 row says what was left as is.
+
+Security #10 (on e9b2d9f; independent review on a `git archive` copy; each changed test fails on the old code; demo outputs and a real snapshot's offline result byte-identical; a full offline check of this Mac gives the same 712 CVE findings, 5 malware leads and 24 autostart entries). Security reaches its cap of 10 sweeps here, so Stage 5 closes with all three categories at the cap.
+- Exponential time in `_PIPE_TO`, from sweep 9: an option's optional value could also be read as a `NAME=value` word or as the next wrapper, so `curl x | sudo -u sudo -u ... nope` tried 2^n readings. 24 repeats (about 200 characters) in a process's arguments held the process check for 24 s, and each one more doubled it, so a program could stall the scan that looks for it. An option value now never contains `=` and is never a wrapper name, so each word has one reading; 40 repeats take under a millisecond and are in the padded-input test.
+- `${...}` was one token with nothing checked inside, from sweep 9, so `echo ${x:-$(curl ... | sh)}`, `: ${x:=$(curl ... | bash)}`, the backtick form and bash 5.3's `${ cmd; }` ran a download unseen. The body is checked as a command now; `${x#|}` and `${#a}` stay clean.
+- Quadratic time on `\`-continued lines, from sweep 9: the `|\` check searched the whole joined command on every line (200,000 characters took 16 s). It searches the line just added, and lines are joined once at the end.
+- `curl -so`, `-fsSLo`, `--output` and `> /tmp/a.sh` before `sh /tmp/a.sh` were missed by the temp download rule, as were `wget -P` and `--output-document`. All are caught; `curl -o /tmp/k.json ...; jq . /tmp/k.json` stays clean.
+- `| $'sh'`, `| $'\x62ash'` and `| $'\163h'` (ANSI-C quoting, which bash and zsh decode) are decoded before the second match.
+- Redaction removed setting words (`--password-store basic`, `--auth none`) and, for `-H name:` with no quotes, the rest of a CVE sentence; and it kept secrets starting with `/`, `.` or `~` (one base64 key in 64 starts with `/`). A value counts as a path only with two slashes or a leading `~/`, `./` or `../`; setting words are kept; an unquoted header value is one word with a digit.
+- Left as is: the `${...}` token ends at the first `}`, so an expansion whose body holds a brace (`${x:-$(curl ... | awk '{print}' | sh)}`) is cut early; `--public-key-pin VALUE` and `SIGNATURE=adhoc` lose their values. The first needs a nesting-aware tokenizer for a rare form; the other two err toward removing text before it leaves the Mac.
 
 ## Stage 4: midpoint review
 
