@@ -373,7 +373,7 @@ class App:
         self.scan_browse.configure(state=state)
 
     def _build_summary(self):
-        tab = ttk.Frame(self.tabs, padding=12)
+        tab = self.summary_tab = ttk.Frame(self.tabs, padding=12)
         self.tabs.add(tab, text='Summary')
         self.heading = tk.StringVar()
         heading = ttk.Label(tab, textvariable=self.heading, style='Dim.TLabel', justify='left')
@@ -442,7 +442,7 @@ class App:
         return tree
 
     def _build_plan(self):
-        tab = ttk.Frame(self.tabs, padding=12)
+        tab = self.plan_tab = ttk.Frame(self.tabs, padding=12)
         self.tabs.add(tab, text='Fix plan')
         wrapping_label(tab, 'One update usually closes many CVEs. Select a program to see how to update it.'
                        ).pack(anchor='w', fill='x', pady=(0, 6))
@@ -519,7 +519,7 @@ class App:
         note.bind('<Configure>', lambda e: note.configure(wraplength=max(e.width - 4, 200)))
 
     def _build_findings(self):
-        tab = ttk.Frame(self.tabs, padding=12)
+        tab = self.findings_tab = ttk.Frame(self.tabs, padding=12)
         self.tabs.add(tab, text='Other findings')
         wrapping_label(tab, 'Antivirus detections, malware leads and settings worth changing. '
                             'Select a row to see what to do.').pack(anchor='w', fill='x', pady=(0, 6))
@@ -550,7 +550,7 @@ class App:
         self.find_actions = {}
 
     def _build_log(self):
-        tab = ttk.Frame(self.tabs, padding=12)
+        tab = self.log_tab = ttk.Frame(self.tabs, padding=12)
         self.tabs.add(tab, text='Progress')
         frame = ttk.Frame(tab)
         frame.pack(fill='both', expand=True)
@@ -633,7 +633,7 @@ class App:
             w.configure(state='disabled')
         self._scan_changed()
         self._set_text(self.log, [])
-        self.tabs.select(3)
+        self.tabs.select(self.log_tab)
         self.progress.configure(mode='indeterminate')
         self.progress.start(12)
         self.status.set('Checking...')
@@ -685,7 +685,7 @@ class App:
                                  % (value or 'This Mac cannot be checked.'))
             return
         self.show_result(value['result'], value['paths'])
-        self.tabs.select(0)
+        self.tabs.select(self.summary_tab)
         took = took_text(time.monotonic() - self.started)
         self.status.set('Done in %s. Reports saved in %s' % (took, os.path.dirname(value['paths']['html'])))
         # A full check takes minutes, so people switch away; tell them when it is done.
@@ -695,6 +695,12 @@ class App:
     # ---------------------------------------------------------------- results --
     def show_result(self, result, paths):
         self.result, self.paths = result, paths
+        self._show_summary(result, paths)
+        self._show_plan(result)
+        self._show_findings(result)
+        self.ai.show_unknown(result)
+
+    def _show_summary(self, result, paths):
         meta = result.get('meta') or {}
         self.heading.set('%s, %s. Checked %s.%s' % (
             meta.get('host', ''), meta.get('os_label', ''), meta.get('generated', ''),
@@ -729,6 +735,7 @@ class App:
         self.open_report.configure(state='normal' if os.path.exists(paths.get('html', '')) else 'disabled')
         self.open_script.configure(state='normal' if paths.get('sh') else 'disabled')
 
+    def _show_plan(self, result):
         self.plan_tree.delete(*self.plan_tree.get_children())
         self.plan_rows = {}
         plan = (result.get('vulnerabilities') or {}).get('plan') or []
@@ -752,7 +759,7 @@ class App:
             b.configure(state='disabled')
         self.open_one_button.configure(text='Open')
         self._fill_commands(groups)
-        self.tabs.tab(1, text='Fix plan (%d)' % len([p for p in plan if p.get('confidence') != 'name'])
+        self.tabs.tab(self.plan_tab, text='Fix plan (%d)' % len([p for p in plan if p.get('confidence') != 'name'])
                       if plan else 'Fix plan')
 
         self.plan = plan
@@ -771,6 +778,7 @@ class App:
                 len(rest), 'updates' if len(rest) == 1 else 'update'))
         self.all_note.set(' '.join(note))
 
+    def _show_findings(self, result):
         self.find_tree.delete(*self.find_tree.get_children())
         self.find_rows = {}
         self.find_actions = {}
@@ -778,7 +786,7 @@ class App:
             iid = self.find_tree.insert('', 'end', tags=(sev,), values=(sev, area, finding))
             self.find_rows[iid] = (finding, detail, how)
             self.find_actions[iid] = action
-        self.tabs.tab(2, text='Other findings (%d)' % len(self.find_rows) if self.find_rows else 'Other findings')
+        self.tabs.tab(self.findings_tab, text='Other findings (%d)' % len(self.find_rows) if self.find_rows else 'Other findings')
         if self.find_rows:
             empty = 'Select a finding above.'
         elif all(result.get(k) is None for k in ('virus', 'malware', 'hardening')):
@@ -790,7 +798,6 @@ class App:
             b.configure(state='disabled')
         self.run_find_button.configure(text='Run fix')
         self.open_find_button.configure(text='Open')
-        self.ai.show_unknown(result)
 
     def _card(self, key, data, fmt):
         big, small = self.cards[key]

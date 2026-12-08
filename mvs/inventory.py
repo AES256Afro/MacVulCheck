@@ -235,11 +235,12 @@ def find_brew():
 
 
 def parse_brew(data):
-    """({app name: cask token}, [formula items]) from brew info JSON."""
+    """({app name: {'token', 'outdated', 'auto_updates'}}, [formula items])
+    from brew info JSON."""
     casks, formulae = {}, []
-    for c in data.get('casks') or []:
-        token = c.get('token') or ''
-        for art in c.get('artifacts') or []:
+    for cask in data.get('casks') or []:
+        token = cask.get('token') or ''
+        for art in cask.get('artifacts') or []:
             names = []
             for app in (art.get('app') or []) if isinstance(art, dict) else []:
                 # ["Foo.app", {"target": "Bar.app"}] installs Foo.app as Bar.app.
@@ -250,19 +251,19 @@ def parse_brew(data):
             for app in names:
                 if app.endswith('.app'):
                     casks[os.path.basename(app)[:-4].lower()] = {
-                        'token': token, 'outdated': bool(c.get('outdated')),
-                        'auto_updates': bool(c.get('auto_updates'))}
-    for f in data.get('formulae') or []:
-        installed = f.get('installed') or []
+                        'token': token, 'outdated': bool(cask.get('outdated')),
+                        'auto_updates': bool(cask.get('auto_updates'))}
+    for formula in data.get('formulae') or []:
+        installed = formula.get('installed') or []
         if not installed:
             continue
         version = str(installed[-1].get('version') or '')
         # Homebrew appends its own revision: 3.5.4_1 is upstream 3.5.4.
         version = re.sub(r'_\d+$', '', version)
-        formulae.append({'name': f.get('full_name') or f.get('name') or '', 'version': version,
+        formulae.append({'name': formula.get('full_name') or formula.get('name') or '', 'version': version,
                          'publisher': 'Homebrew', 'source': 'brew', 'path': '', 'bundle_id': '',
-                         'brew': f.get('full_name') or f.get('name') or '',
-                         'brew_outdated': bool(f.get('outdated')),
+                         'brew': formula.get('full_name') or formula.get('name') or '',
+                         'brew_outdated': bool(formula.get('outdated')),
                          'requested': any(i.get('installed_on_request') for i in installed)})
     return casks, formulae
 

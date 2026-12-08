@@ -321,8 +321,8 @@ def execute(args):
         del paths['csv']
     if result['vulnerabilities'] is not None or result['hardening'] is not None:
         paths['sh'] = os.path.join(args.out, 'fix-plan-%s.sh' % stamp)
-        fix_matrix.write_fix_script(paths['sh'], (result['vulnerabilities'] or {}).get('plan')
-                                    if result['vulnerabilities'] is not None else None,
+        vuln = result['vulnerabilities']
+        fix_matrix.write_fix_script(paths['sh'], vuln['plan'] if vuln is not None else None,
                                     result['hardening'], result['meta']['generated'])
         say('  %s  (review it, then run it with bash to apply the updates)' % paths['sh'])
     for note in notes:

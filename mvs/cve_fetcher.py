@@ -54,6 +54,7 @@ _REF_RANK = {'Vendor Advisory': 0, 'Patch': 1, 'Release Notes': 2, 'Mitigation':
 _NO_NAME = {'', 'na', 'unknown', 'unspecified', 'none'}
 _HEX40 = re.compile(r'^[0-9a-f]{40}$')
 MAX_AFFECTED = 80
+DESC_MAX_CHARS = 240
 MAX_VERSIONS = 16
 # Vendor "affected" entries from these two are Linux kernel and distribution
 # package listings (about a fifth of all records). They cannot match software
@@ -197,7 +198,7 @@ def trim_cve(raw):
         'id': cid,
         'published': (c.get('published') or '')[:10],
         'modified': modified,
-        'desc': ' '.join(desc.split())[:240],
+        'desc': ' '.join(desc.split())[:DESC_MAX_CHARS],
         'cvss': _pick_cvss(c.get('metrics') or {}),
         'refs': [[url, ','.join(tags)] for _rank, url, tags in refs[:3]],
     }

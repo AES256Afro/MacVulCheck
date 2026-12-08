@@ -90,6 +90,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | visual | 1 | 1 | 1 | 0 | no |
 | 3 | usability | 1 | 1 | 1 | 0 | no |
 | 3 | quality of life | 1 | 0 | 0 | 0 | yes |
+| 3 | readability | 1 | 10 | 10 | 0 | no |
 
 ### Stage 1 details
 
@@ -385,6 +386,17 @@ Usability #1
 - Setting rows in the Other findings tab read "FileVault is on (now: Off)", and the column cuts that to "FileVault is on (now: ..." which reads as all clear. They now lead with the state: "Now: Off. Goal: FileVault is on". Tests updated.
 
 Quality of life #1: clean. Read the full CLI output of a real run and every window tab at 1060x760: progress lines, the summary counts, the report and fix-plan paths with the "review it, then run it" note, Command-1 to 5 tab keys, and the copy and open buttons. Nothing to change.
+
+Readability #1 (independent review, 10 items, all applied; behaviour unchanged: tests, the window test outside the sandbox, and the demo's CLI, JSON and fix-plan output are identical before and after)
+- `gui.App.show_result` (96 lines) split into `_show_summary`, `_show_plan` and `_show_findings`.
+- The window keeps its tab frames (`summary_tab`, `plan_tab`, `findings_tab`, `log_tab`) and selects and renames tabs through them, not by number.
+- `malware_scan.check_hot_files`: the per-file checks moved to `_check_hot_file`; the walk keeps only the counting and the file cap.
+- `ai.Client._chat`: the server-sent-events loop moved to `_read_stream`.
+- matcher: the two OS regex pairs renamed by what they read (`_PLATFORM_OTHER_OS`/`_PLATFORM_MAC` for vendor platform lists, next to `_platform_ok`; `_DESC_OTHER_OS`/`_DESC_ALSO_MAC` for descriptions), with a note that they treat "unix" in opposite ways.
+- `cve_fetcher.DESC_MAX_CHARS = 240` named, and `other_os_only` points at it.
+- `Matcher.run` docstring lists `unversioned` and `other_os`; `_eval_configs` names `node_ok` and `best_hit`.
+- `inventory.parse_brew` docstring describes the real cask values; loop names `cask` and `formula`.
+- The CLI's fix-script call reads `vuln['plan'] if vuln is not None else None`.
 
 ## Plan and milestones
 

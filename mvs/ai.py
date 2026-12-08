@@ -160,36 +160,40 @@ class OpenAIStyleClient:
                 if 'text/event-stream' not in (r.headers.get('Content-Type') or ''):
                     data = json.loads(r.read().decode('utf-8'))  # a server that ignores "stream"
                     return data['choices'][0]['message'].get('content') or ''
-                parts, thinking, last = [], 0, 0.0
-                for raw in r:
-                    line = raw.decode('utf-8', 'replace').strip()
-                    if not line.startswith('data:'):
-                        continue
-                    line = line[5:].strip()
-                    if line == '[DONE]':
-                        break
-                    try:
-                        chunk = json.loads(line)
-                    except ValueError:
-                        continue
-                    if chunk.get('error'):
-                        err = chunk['error']
-                        raise ModelError('%s: %s' % (self.base, err.get('message') if isinstance(err, dict) else err))
-                    for choice in chunk.get('choices') or []:
-                        delta = choice.get('delta') or {}
-                        if delta.get('content'):
-                            parts.append(delta['content'])
-                        elif delta.get('reasoning_content') or delta.get('reasoning'):
-                            thinking += 1
-                    if self.progress and time.time() - last >= 1:
-                        last = time.time()
-                        self.progress('writing the answer, %d tokens' % len(parts) if parts
-                                      else 'reasoning, %d tokens' % thinking)
-                return ''.join(parts)
+                return self._read_stream(r)
             except OSError as e:
                 raise ModelError('%s stopped answering (%s).' % (self.base, e)) from e
             except (ValueError, KeyError, IndexError, TypeError, AttributeError):
                 raise ModelError('Unexpected answer from %s.' % self.base) from None
+
+    def _read_stream(self, response):
+        """The joined answer text of a server-sent-events chat response."""
+        parts, thinking, last = [], 0, 0.0
+        for raw in response:
+            line = raw.decode('utf-8', 'replace').strip()
+            if not line.startswith('data:'):
+                continue
+            line = line[5:].strip()
+            if line == '[DONE]':
+                break
+            try:
+                chunk = json.loads(line)
+            except ValueError:
+                continue
+            if chunk.get('error'):
+                err = chunk['error']
+                raise ModelError('%s: %s' % (self.base, err.get('message') if isinstance(err, dict) else err))
+            for choice in chunk.get('choices') or []:
+                delta = choice.get('delta') or {}
+                if delta.get('content'):
+                    parts.append(delta['content'])
+                elif delta.get('reasoning_content') or delta.get('reasoning'):
+                    thinking += 1
+            if self.progress and time.time() - last >= 1:
+                last = time.time()
+                self.progress('writing the answer, %d tokens' % len(parts) if parts
+                              else 'reasoning, %d tokens' % thinking)
+        return ''.join(parts)
 
     def models(self):
         data = self._call('/v1/models', timeout=10)

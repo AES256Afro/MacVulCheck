@@ -477,29 +477,24 @@ _SPAN = re.compile(r'^v?(\d[0-9A-Za-z.\-+_]*)\s+(?:to|through|-)\s+v?(\d[0-9A-Za
 # "2.6.x": every release of the 2.6 line
 _LINE = re.compile(r'^v?(\d+(?:\.\d+)*)\.[x*]$', re.I)
 _VERSIONISH = re.compile(r'^v?\d[0-9A-Za-z.\-+_ ]*$', re.I)
-_OTHER_OS = re.compile(r'windows|linux|android|\bios\b|ipados|iphone|watchos|tvos|visionos|unix|'
-                       r'solaris|chrome ?os|harmonyos|freebsd', re.I)
-_THIS_OS = re.compile(r'mac ?os|os ?x|darwin|\bmac\b|apple silicon', re.I)
-
-
-_ELSEWHERE = re.compile(r'\b(?:on|for|under|affects?) (?:Microsoft )?(?:Windows|Android|Linux|iOS|iPadOS|'
-                        r'ChromeOS|Chrome OS)\b|\b(?:Windows|Android|Linux)[- ]only\b', re.I)
-_ALSO_MAC = re.compile(r'\b(?:mac ?os|os ?x|darwin|macintosh|mac|unix|posix|bsd|all platforms|'
-                       r'other platforms|multiple platforms|cross-platform|non-Windows)\b', re.I)
+_DESC_OTHER_OS = re.compile(r'\b(?:on|for|under|affects?) (?:Microsoft )?(?:Windows|Android|Linux|iOS|iPadOS|'
+                            r'ChromeOS|Chrome OS)\b|\b(?:Windows|Android|Linux)[- ]only\b', re.I)
+_DESC_ALSO_MAC = re.compile(r'\b(?:mac ?os|os ?x|darwin|macintosh|mac|unix|posix|bsd|all platforms|'
+                            r'other platforms|multiple platforms|cross-platform|non-Windows)\b', re.I)
 
 
 def other_os_only(desc):
     """True when a CVE's first sentence ties it to another operating system:
     "... in Google Chrome on Windows prior to 156 ...".
 
-    Only a complete first sentence counts: descriptions are cut at 240
-    characters, and a cut list could have gone on to name macOS.
+    Only a complete first sentence counts: descriptions are cut at
+    cve_fetcher.DESC_MAX_CHARS, and a cut list could have gone on to name macOS.
     """
     m = re.match(r'(.+?\.)(?:\s|$)', desc or '')
     if not m:
         return False
     first = m.group(1)
-    return bool(_ELSEWHERE.search(first)) and not _ALSO_MAC.search(first)
+    return bool(_DESC_OTHER_OS.search(first)) and not _DESC_ALSO_MAC.search(first)
 
 
 def _nums(version):
@@ -693,11 +688,18 @@ def _detail(r):
             'fix_exact': exact, 'inferred': r['same_major']}
 
 
+# Vendor platform lists: here "unix" is another OS. In descriptions
+# (_DESC_ALSO_MAC) it counts as covering macOS.
+_PLATFORM_OTHER_OS = re.compile(r'windows|linux|android|\bios\b|ipados|iphone|watchos|tvos|visionos|unix|'
+                                r'solaris|chrome ?os|harmonyos|freebsd', re.I)
+_PLATFORM_MAC = re.compile(r'mac ?os|os ?x|darwin|\bmac\b|apple silicon', re.I)
+
+
 def _platform_ok(platforms):
     """False when a vendor entry is explicitly for other platforms only."""
     if not platforms:
         return True
-    return any(_THIS_OS.search(str(p)) or not _OTHER_OS.search(str(p)) for p in platforms)
+    return any(_PLATFORM_MAC.search(str(p)) or not _PLATFORM_OTHER_OS.search(str(p)) for p in platforms)
 
 
 # -------------------------------------------------------------------- macOS --
@@ -779,7 +781,8 @@ class Matcher:
         self.store = store
 
     def run(self, inventory):
-        """Match everything. Returns {'findings', 'coverage', 'superseded'}."""
+        """Match everything. Returns {'findings', 'coverage', 'superseded',
+        'unversioned', 'other_os'}."""
         os_info = inventory.get('os') or {}
         osd = os_target(os_info) if os_info.get('version') else None
         dates = [u.get('installed_on') for u in inventory.get('updates') or []
@@ -958,8 +961,8 @@ class Matcher:
                     results.append(ok)
                     if hit and m.get('vuln', True):
                         hits.append(hit)
-                r = all(results) if node.get('op') == 'AND' else any(results)
-                node_results.append(not r if node.get('neg') else r)
+                node_ok = all(results) if node.get('op') == 'AND' else any(results)
+                node_results.append(not node_ok if node.get('neg') else node_ok)
             truth = all(node_results) if conf.get('op') == 'AND' else any(node_results)
             if conf.get('neg'):
                 truth = not truth
@@ -968,11 +971,12 @@ class Matcher:
             # Prefer the criterion that names a fixed version.
             hits.sort(key=lambda h: (h['open'], bool(h.get('unbounded')), not h['m'].get('ee'),
                                      not h['m'].get('ei')))
-            h = hits[0]
-            found = {'range': _criterion_text(h['cpe'], h['m']),
-                     'fixed': h['m'].get('ee') or ('after ' + h['m']['ei'] if h['m'].get('ei') else ''),
-                     'fix_exact': bool(h['m'].get('ee')), 'open': h['open'],
-                     'unbounded': bool(h.get('unbounded')), 'inferred': False, 'basis': 'NVD'}
+            best_hit = hits[0]
+            m = best_hit['m']
+            found = {'range': _criterion_text(best_hit['cpe'], m),
+                     'fixed': m.get('ee') or ('after ' + m['ei'] if m.get('ei') else ''),
+                     'fix_exact': bool(m.get('ee')), 'open': best_hit['open'],
+                     'unbounded': bool(best_hit.get('unbounded')), 'inferred': False, 'basis': 'NVD'}
             if best is None or (best['open'] and not found['open']) or \
                     (best['unbounded'] and not found['unbounded']) or \
                     (found['fix_exact'] and not best['fix_exact']):
