@@ -1,13 +1,13 @@
 # Audit Log
 
-Current stage: 2
-Current category / sweep: bugs #19
+Current stage: 3
+Current category / sweep: polish, sweep 1 of each category
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
 ## Stage checklist
 - [x] Stage 1: design and usability (quality of life retired after 9 sweeps; design, function and usability stopped at the 10-sweep limit)
-- [ ] Stage 2: code, bug and security audit
+- [x] Stage 2: code, bug and security audit (code quality and security retired after sweep 4; bugs retired after sweep 21; plan M1, M2, M4 done, M3 HELD)
 - [ ] Stage 3: polish sweeps
 - [ ] Stage 4: midpoint review
 - [ ] Stage 5: re-audit
@@ -82,6 +82,9 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 2 | bugs | 16 | 4 | 4 | 0 | no |
 | 2 | bugs | 17 | 0 | 0 | 0 | yes |
 | 2 | bugs | 18 | 5 | 5 | 0 | no |
+| 2 | bugs | 19 | 0 | 0 | 0 | yes |
+| 2 | bugs | 20 | 0 | 0 | 0 | yes |
+| 2 | bugs | 21 | 0 | 0 | 0 | yes (retired: 3 clean in a row) |
 
 ### Stage 1 details
 
@@ -353,6 +356,14 @@ Bugs #18 (review of scripts/, the AI tab, mapping approval and CLI exit codes)
 - Usage errors exited 2, which `--help` documents as "something urgent was found". They exit 1 now; help text and README say so. Added to `test_argument_checks`.
 - `redact` used `\b`, so a computer name ending in punctuation ("Chris MacBook Pro (2)", macOS's own rename) was not removed. Test `test_redact_names_ending_in_punctuation`.
 - Checked clean: build_app.sh with spaces in paths and from another folder, bundled data files, screenshots.py hooks.
+
+Bugs #19: clean. Regression read of sweep 18: `clean_name` is tried only for saved mappings; `_store_current` keeps URL, model and the Remember choice when it returns early, and a newly typed key takes the normal path; `find_servers` with another provider shown writes only the local settings; `_Parser.error` exits 1 with the usage text.
+
+Bugs #20: clean. A full live check of this Mac outside the sandbox, compared with the first one of the evening: 721 findings in both, the only changes the intended ones (Go now "likely", python@3.15 planned as a move to 3.16); malware leads, settings results and XProtect results identical.
+
+Bugs #21: clean. The settings checks the sandbox hides, run for real: `fdesetup status`, `launchctl print-disabled system` (the "=> enabled" lines read the right way round), `dscl` for root (absent key, root off), the Remote Management launchd file with ARDAgent running, `tmutil destinationinfo` ("No destinations configured"), `sysadminctl -screenLock status` (300 s passes at the limit), firewall and stealth mode. Every parsed result matches the Mac. Bugs retired.
+
+Stage 2 closed: code quality and security retired after sweep 4, bugs after sweep 21. Every milestone below is done except M3, which is HELD.
 
 ## Plan and milestones
 
