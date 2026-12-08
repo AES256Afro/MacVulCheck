@@ -1,0 +1,28 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # macOS, because the inventory, settings and malware code read macOS tools and paths.
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        python: ['3.9', '3.14']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Lint
+        run: |
+          python -m pip install pyflakes
+          python -m pyflakes macvulnscan.py mvs tests scripts
+      - name: Tests
+        run: python -m unittest discover -s tests -v
