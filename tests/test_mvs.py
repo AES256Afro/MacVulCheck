@@ -1157,6 +1157,15 @@ class CommandLine(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, r'cannot read the inventory snapshot .*missing\.json'):
                 load_snapshot(os.path.join(folder, 'missing.json'))
 
+    def test_old_cve_data_gets_a_note(self):
+        import macvulnscan
+        now = 1_800_000_000
+        self.assertEqual(macvulnscan.stale_note(0, now), '')
+        self.assertEqual(macvulnscan.stale_note(now - 14 * 86400, now), '')
+        note = macvulnscan.stale_note(now - 30 * 86400, now)
+        self.assertIn('30 days old', note)
+        self.assertIn('--no-network', note)
+
     def test_nothing_checked_is_a_failure(self):
         import macvulnscan
         with tempfile.TemporaryDirectory() as folder:

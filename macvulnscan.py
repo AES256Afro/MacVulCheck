@@ -104,6 +104,20 @@ def sev_color(severity):
 
 
 # -------------------------------------------------------------------- parts --
+# NVD publishes about a hundred CVEs a day; after two weeks the gap is worth a warning.
+STALE_DAYS = 14
+
+
+def stale_note(last_sync, now):
+    """A note when the CVE data on disk is older than STALE_DAYS, else ''."""
+    days = int((now - last_sync) // 86400) if last_sync else 0
+    if days <= STALE_DAYS:
+        return ''
+    return ('The CVE data is %d days old (last updated %s), so CVEs published since then are not '
+            'checked. Run without --no-network to update it.'
+            % (days, datetime.fromtimestamp(last_sync).strftime('%Y-%m-%d')))
+
+
 def open_store(args, notes):
     """Return (store, database info) or (None, info) when there is no CVE data."""
     if args.demo:
@@ -128,6 +142,9 @@ def open_store(args, notes):
     last = store.last_sync()
     info = {'records': store.count(),
             'last_sync': datetime.fromtimestamp(last).strftime('%Y-%m-%d %H:%M') if last else ''}
+    stale = stale_note(last, time.time()) if info['records'] else ''
+    if stale:
+        notes.append(stale)
     if not info['records']:
         notes.append('No CVE data on disk, so software versions were not checked. '
                      'Run once without --no-network.')

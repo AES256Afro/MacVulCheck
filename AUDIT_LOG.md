@@ -119,6 +119,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | readability | 5 | 12 | 11 | 0 | no |
 | 3 | visual | 7 | 1 | 1 | 0 | no |
 | 3 | usability | 7 | 0 | 0 | 0 | yes |
+| 3 | new features | 7 | 1 | 1 | 0 | no |
 
 ### Stage 1 details
 
@@ -525,6 +526,9 @@ Visual #7
 - At 1060x760 the AI help tab's last column heading was cut to "CVE records by r". It is "Name matches" now, which fits its 130 px and matches the hint below the table ("Orange rows already match CVE records by name only").
 
 Usability #7: clean. Summary, Fix plan, Other findings and AI help at 1060x760 after the sweep 5 label and count changes: the Settings card says "7 suggested", the same word as the Other findings rows; the Area column keeps "Suggested" for settings worth changing but not failing, which is why they sort after the ones to fix.
+
+New features #7
+- With `--no-network`, or when the NVD update fails, the check runs on whatever CVE data is on disk, and the only sign of its age was the "last synchronised" date under Coverage. When the data is more than 14 days old the run now adds a note (CLI, report and window): "The CVE data is N days old (last updated DATE), so CVEs published since then are not checked. Run without --no-network to update it." Test `test_old_cve_data_gets_a_note`. This Mac's data is from today, so its report has no note.
 
 ## Plan and milestones
 
