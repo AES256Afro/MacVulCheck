@@ -107,6 +107,9 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | optimization | 4 | 0 | 0 | 0 | yes |
 | 3 | visual | 4 | 0 | 0 | 0 | yes |
 | 3 | usability | 4 | 0 | 0 | 0 | yes |
+| 3 | new features | 5 | 0 | 0 | 0 | yes |
+| 3 | usability | 5 | 1 | 1 | 0 | no |
+| 3 | visual | 5 | 0 | 0 | 0 | yes |
 
 ### Stage 1 details
 
@@ -466,6 +469,13 @@ New features #4
 Optimization #4: clean. The software check on this Mac's snapshot now takes 0.7 s. Records decoded for more than one program: 1,178 of 22,990 (5 %), so a decode cache would gain little; CPE parsing and version tokens are already cached.
 
 Visual #4 and usability #4: clean. A full offline check of this Mac (kept out of the repo) read top to bottom in the HTML report: the four cards, "Do these first", the matrix rows with "likely" and pre-release wording, the Virus scan, Malware scan and Suggested system changes sections with their copy buttons, Coverage and Limits.
+
+Usability #5
+- With all four summary cards filled (virus, malware and settings checked), their wrapped text pushed the Summary tab's buttons (Open report, Read fix script, Reports folder, Copy updates) below the bottom of a window at its 1060x760 minimum. The button row is now packed before the "Do these first" list, which asks for 4 lines instead of 10 and takes what is left. At the same size the row was then 564 wide for 587 of buttons, so "Reports folder" was cut: the ClamAV folder and VirusTotal key fields ask for 20 and 24 characters instead of 26 and 30 (they still stretch), giving the tabs 617, and two labels are shorter ("Read fix script", "Copy updates"; README updated). Window test passes; README screenshots regenerated.
+
+Visual #5: clean. Every tab in light mode at 1060x760 (the earlier sweeps looked at dark mode): group bands, severity colours, disabled buttons and the white text panes all read well.
+
+New features #5: clean. The real snapshot's coverage list has no more programs with Mac-relevant CVE records left unmapped (the rest are games, small utilities and libraries with no records, or records about other platforms), and no name-only matches remain.
 
 ## Plan and milestones
 

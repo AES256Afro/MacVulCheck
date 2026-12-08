@@ -71,7 +71,7 @@ The left side picks what to check: the four parts, whether to run a ClamAV scan 
 
 The right side has five tabs:
 
-- Summary: one card per part, the "do these first" list, and buttons for the HTML report, the fix script (opened in TextEdit, never run), the reports folder, and "Copy all updates as one command".
+- Summary: one card per part, the "do these first" list, and buttons for the HTML report, the fix script (opened in TextEdit, never run), the reports folder, and "Copy updates", which copies every Homebrew update as one command.
 - Fix plan: programs grouped by how they update (Homebrew, App Store, Software Update, by hand). Select one for its steps and four buttons: "Copy command", "Run in Terminal", "Open ..." and "Explain (AI)". Below that, a Commands list with Copy and Run per program, and at the bottom one command that runs every Homebrew update, with "Copy all" and "Run all".
 - Other findings: detections, malware leads and setting changes, each with why it matters, how to change it, "Run fix", "Open ..." and "Explain (AI)".
 - Progress: the same lines the command line prints.

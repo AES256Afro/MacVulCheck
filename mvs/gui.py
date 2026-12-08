@@ -325,7 +325,7 @@ class App:
         row = ttk.Frame(box)
         row.pack(fill='x', pady=(2, 0))
         self.scan_path = tk.StringVar(value=os.path.join(os.path.expanduser('~'), 'Downloads'))
-        self.scan_entry = ttk.Entry(row, textvariable=self.scan_path, width=26)
+        self.scan_entry = ttk.Entry(row, textvariable=self.scan_path, width=20)
         self.scan_entry.pack(side='left', fill='x', expand=True)
         self.scan_browse = ttk.Button(row, text='...', width=3, command=self.pick_folder)
         self.scan_browse.pack(side='left', padx=(4, 0))
@@ -347,7 +347,7 @@ class App:
         box = ttk.LabelFrame(left, text='VirusTotal API key (optional, sends file hashes only)', padding=10)
         box.pack(fill='x', pady=(10, 0))
         self.vt_key = tk.StringVar(value=os.environ.get('VT_API_KEY', ''))
-        w = ttk.Entry(box, textvariable=self.vt_key, show='*', width=30)
+        w = ttk.Entry(box, textvariable=self.vt_key, show='*', width=24)
         w.pack(fill='x')
         self.option_widgets.append(w)
 
@@ -406,10 +406,14 @@ class App:
             small.bind('<Configure>', lambda e, w=small: w.configure(wraplength=max(e.width - 4, 80)))
             self.cards[key] = (big, small)
 
+        # Packed before the list, so tall cards in a short window squeeze the
+        # list rather than push the buttons off the bottom.
+        buttons = ttk.Frame(tab)
+        buttons.pack(side='bottom', fill='x', pady=(10, 0))
         ttk.Label(tab, text='Do these first', style='CardTitle.TLabel').pack(anchor='w', pady=(4, 2))
         frame = ttk.Frame(tab)
         frame.pack(fill='both', expand=True)
-        self.todo = tk.Text(frame, width=1, height=10, wrap='word', relief='flat', padx=8, pady=6, font=FONT,
+        self.todo = tk.Text(frame, width=1, height=4, wrap='word', relief='flat', padx=8, pady=6, font=FONT,
                             background='#ffffff', foreground=INK, borderwidth=1, highlightthickness=1,
                             highlightbackground='#dfe3ea', cursor='arrow')
         scroll = ttk.Scrollbar(frame, command=self.todo.yview)
@@ -421,15 +425,13 @@ class App:
         self.todo.tag_configure('how', foreground='#5d6878', lmargin1=24, lmargin2=24)
         self.todo.tag_configure('what', lmargin2=24)
 
-        buttons = ttk.Frame(tab)
-        buttons.pack(fill='x', pady=(10, 0))
         self.open_report = ttk.Button(buttons, text='Open report',
                                       command=lambda: self.open_file('html'))
         self.open_report.pack(side='left')
-        self.open_script = ttk.Button(buttons, text='Read the fix script',
+        self.open_script = ttk.Button(buttons, text='Read fix script',
                                       command=lambda: self.open_file('sh'))
         self.open_script.pack(side='left', padx=8)
-        self.copy_all_summary = ttk.Button(buttons, text='Copy all updates', state='disabled',
+        self.copy_all_summary = ttk.Button(buttons, text='Copy updates', state='disabled',
                                            command=lambda: self.copy_all(self.copy_all_summary))
         self.copy_all_summary.pack(side='right')
         ttk.Button(buttons, text='Reports folder',
