@@ -28,10 +28,17 @@ HERE = macutil.app_home()
 PARTS = ('vulnerabilities', 'virus', 'malware', 'hardening')
 
 
+class _Parser(argparse.ArgumentParser):
+    # argparse exits 2 on a usage error, and 2 here means "something urgent".
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(1, '%s: error: %s\n' % (self.prog, message))
+
+
 def parse_args(argv=None):
-    p = argparse.ArgumentParser(
+    p = _Parser(
         description='Vulnerability, virus and malware check for one Mac.',
-        epilog='Exit code: 0 nothing urgent, 2 something urgent was found, 1 the run failed.')
+        epilog='Exit code: 0 nothing urgent, 2 something urgent was found, 1 the run failed or the options were wrong.')
     src = p.add_argument_group('what to check')
     src.add_argument('--demo', action='store_true',
                      help='run on a bundled sample Mac and sample CVE data (no network, any OS)')

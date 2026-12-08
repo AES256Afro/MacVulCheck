@@ -1055,9 +1055,10 @@ class CommandLine(unittest.TestCase):
             self.assertEqual(macvulnscan.parse_args(['--scan-path', folder]).scan, 'custom')
         for argv in (['--scan-path', '/no/such/folder'],
                      ['--skip=vulnerabilities', '--skip=virus', '--skip=malware', '--skip=hardening'],
-                     ['--demo', '--skip=vulnerabilities']):
-            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                     ['--demo', '--skip=vulnerabilities'], ['--bogus']):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stop:
                 macvulnscan.parse_args(argv)
+            self.assertEqual(stop.exception.code, 1)  # 2 means "something urgent"
 
     def test_snapshot_shapes_are_settled(self):
         from mvs.inventory import load_snapshot
@@ -1404,6 +1405,65 @@ class AiMisc(unittest.TestCase):
             ai.save_settings(d, s)
             again = ai.load_settings(d)
             self.assertEqual((again['provider'], again['openai']['model']), ('openai', 'm'))
+
+    def test_redact_names_ending_in_punctuation(self):
+        with mock.patch.object(ai, '_computer_name', lambda: 'Chris MacBook Pro (2)'):
+            self.assertEqual(ai.redact('from Chris MacBook Pro (2).'), 'from this Mac.')
+
+    def test_unreadable_key_is_kept(self):
+        try:
+            from mvs import gui_ai
+        except ImportError:
+            self.skipTest('no tkinter')
+
+        class Var:
+            def __init__(self, v):
+                self.v = v
+
+            def get(self):
+                return self.v
+
+            def set(self, v):
+                self.v = v
+        panel = gui_ai.AiPanel.__new__(gui_ai.AiPanel)
+        panel.shown, panel.keys, panel.saved_keys, panel.unreadable = 'openai', {}, {}, {'openai'}
+        panel.settings = {'openai': {'key': 'keychain:openai', 'remember': True}}
+        panel.url, panel.model, panel.key, panel.remember = Var(''), Var('m'), Var(''), Var(True)
+        with mock.patch.object(gui_ai.ai, 'forget_key') as forget:
+            panel._store_current()
+        forget.assert_not_called()
+        self.assertEqual(panel.settings['openai']['key'], 'keychain:openai')
+
+    def test_models_go_to_the_provider_asked(self):
+        try:
+            from mvs import gui_ai
+        except ImportError:
+            self.skipTest('no tkinter')
+        panel = gui_ai.AiPanel.__new__(gui_ai.AiPanel)
+        panel.shown, panel.settings = 'local', {}
+        panel.app = mock.Mock()
+        panel.save_settings = lambda: None
+        pending = []
+        panel.run = lambda label, fn, done, **k: pending.append(done)
+        panel.load_models()
+        panel.shown = 'openai'  # switched while the request ran
+        panel.model_box = mock.MagicMock()
+        pending[0](['llama-3'], None)
+        self.assertEqual(panel.settings, {'local': {'models': ['llama-3']}})
+        panel.model_box.__setitem__.assert_not_called()
+
+    def test_saved_mapping_matches_the_full_name(self):
+        # ai.suggest_mapping builds the pattern from the cleaned name; the
+        # inventory keeps the raw one.
+        try:
+            for name in ('Foo - Bar', 'Foo  Bar', 'Foo Bar x64 Edition'):
+                base = matcher.clean_name(name).lower()
+                entry = {'match': '^' + re.escape(base) + '(?![a-z0-9])', 'names': [['foo', 'bar']],
+                         'update': '', 'line': 1}
+                self.assertEqual(matcher.use_user_products([entry]), 1)
+                self.assertIsNotNone(matcher.find_entry(app(name, '1.0')), name)
+        finally:
+            matcher.use_user_products([])
 
     def test_redact(self):
         home = os.path.expanduser('~')

@@ -94,7 +94,8 @@ def redact(text):
         text = re.sub(re.escape(home), '~', text or '')
     for node in {platform.node(), platform.node().split('.')[0], _computer_name()}:
         if node and len(node) > 2:
-            text = re.sub(r'\b%s\b' % re.escape(node), 'this Mac', text, flags=re.I)
+            # Lookarounds, not \b: "Chris MacBook Pro (2)" ends in punctuation.
+            text = re.sub(r'(?<!\w)%s(?!\w)' % re.escape(node), 'this Mac', text, flags=re.I)
     return text
 
 

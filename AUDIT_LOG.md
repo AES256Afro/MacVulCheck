@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 2
-Current category / sweep: bugs #18
+Current category / sweep: bugs #19
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -81,6 +81,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 2 | bugs | 15 | 0 | 0 | 0 | yes |
 | 2 | bugs | 16 | 4 | 4 | 0 | no |
 | 2 | bugs | 17 | 0 | 0 | 0 | yes |
+| 2 | bugs | 18 | 5 | 5 | 0 | no |
 
 ### Stage 1 details
 
@@ -345,6 +346,14 @@ Bugs #16 (fresh review of hardening parsers against this Mac's real output, XPro
 
 Bugs #17: clean. Regression read of the sweep 16 diff: ClamAV exit codes 0, 1, 2 with and without hits, missing definitions, and other errors; `clean_name` on non-text values; an empty plan selection; the ESR pattern against `mozilla-esr140`, `mozilla-release` and `mozilla-beta`. Tests, lint, demo and the window test (outside the sandbox) pass.
 
+Bugs #18 (review of scripts/, the AI tab, mapping approval and CLI exit codes)
+- A mapping saved from the AI tab was built from the cleaned name ("Foo Bar Edition" for "Foo Bar x64 Edition") but matched against the raw one, so it showed as saved and was then never used. Saved mappings are now also tried against the cleaned name, in the matcher and in the tab's green "saved" marking. Test `test_saved_mapping_matches_the_full_name`.
+- When the keychain refused to read a stored API key (locked, prompt denied), the empty key field was taken as "forget it" at the next settings save, including on window close, and the key was deleted from the keychain. An unreadable key is now kept. Test `test_unreadable_key_is_kept` (keychain calls stubbed; no real keychain touched).
+- Switching provider while "Load models" or "Find local servers" ran filed the answer under the new provider (local model names saved as OpenAI's). The provider is fixed when the request starts. Test `test_models_go_to_the_provider_asked`.
+- Usage errors exited 2, which `--help` documents as "something urgent was found". They exit 1 now; help text and README say so. Added to `test_argument_checks`.
+- `redact` used `\b`, so a computer name ending in punctuation ("Chris MacBook Pro (2)", macOS's own rename) was not removed. Test `test_redact_names_ending_in_punctuation`.
+- Checked clean: build_app.sh with spaces in paths and from another folder, bundled data files, screenshots.py hooks.
+
 ## Plan and milestones
 
 ### Stage 2 plan
@@ -365,7 +374,7 @@ M3. API key off the command line
 
 M4. Docs match the code
 - Goal: README file list, test count and window notes describe what ships.
-- Tasks: test count 114, `tests/test_window.py` listed, window behaviour section checked against gui.py.
+- Tasks: test count 118, `tests/test_window.py` listed, window behaviour section checked against gui.py.
 - Done when: the README numbers match `unittest` output. Status: done (bugs sweep 7).
 
 ## Close the Gaps

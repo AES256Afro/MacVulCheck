@@ -39,6 +39,7 @@ class AiPanel:
         self.busy = False
         self.keys = {}
         self.saved_keys = {}
+        self.unreadable = set()  # providers whose stored key could not be read this session
         self.suggestion = None
         self.unknown = {}
         self.settings = ai.load_settings(data_dir)
@@ -132,6 +133,11 @@ class AiPanel:
         self.keys[p] = key
         keep = bool(key and self.remember.get() and p != 'local')
         had = conf.pop('key', None)
+        if had and not key and p in self.unreadable and self.remember.get():
+            # The keychain refused this time (locked, prompt denied): the empty
+            # field is not a request to forget the key.
+            conf['key'] = had
+            return
         if had and not keep:
             ai.forget_key(p)
         if keep and had and self.saved_keys.get(p) == key:
@@ -159,6 +165,7 @@ class AiPanel:
                 self.saved_keys[p] = key
             except (OSError, ValueError):
                 key = ''
+                self.unreadable.add(p)
         self.key.set(key)
         self.remember.set(conf.get('remember', True))
         self.url_entry.configure(state='disabled' if p == 'anthropic' else 'normal')
@@ -238,11 +245,16 @@ class AiPanel:
                                              'loaded, then try again.')
                 return
             name, url, models = found[0]
-            self.url.set(url)
-            self.model_box['values'] = models
-            self.settings.setdefault('local', {})['models'] = models
-            if models and self.model.get() not in models:
-                self.model.set(models[0])
+            conf = self.settings.setdefault('local', {})
+            conf['models'] = models
+            # The person may have switched provider while this ran.
+            if self.shown == 'local':
+                self.url.set(url)
+                self.model_box['values'] = models
+                if models and self.model.get() not in models:
+                    self.model.set(models[0])
+            else:
+                conf['url'] = url
             self.save_settings()
             self.app.status.set('Found %s.' % ', '.join('%s (%s)' % (n, plural(len(m), 'model')) for n, _, m in found))
 
@@ -250,14 +262,17 @@ class AiPanel:
                  needs_client=False)
 
     def load_models(self):
+        asked = self.shown
+
         def done(models, error):
             if error:
                 self.app.status.set(error)
                 return
-            self.model_box['values'] = models
-            self.settings.setdefault(self.shown, {})['models'] = models
-            if models and not self.model.get():
-                self.model.set(models[0])
+            self.settings.setdefault(asked, {})['models'] = models
+            if self.shown == asked:
+                self.model_box['values'] = models
+                if models and not self.model.get():
+                    self.model.set(models[0])
             self.save_settings()
             self.app.status.set('%s available.' % plural(len(models), 'model'))
 
@@ -283,7 +298,8 @@ class AiPanel:
                 and re.match(r'v?\d', r.get('version') or '')]
         rows.sort(key=lambda r: (r['status'] != 'name-matched', -(r.get('records') or 0), r['name'].lower()))
         for r in rows:
-            is_saved = any(p.search(r['name'].lower().strip()) for p in saved)
+            low = r['name'].lower().strip()
+            is_saved = any(p.search(low) or p.search(matcher.clean_name(low).lower()) for p in saved)
             tag = 'saved' if is_saved else 'named' if r['status'] == 'name-matched' else ''
             records = '%d' % r['records'] if r.get('records') else ''
             iid = self.tree.insert('', 'end', tags=(tag,), values=(

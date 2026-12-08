@@ -400,7 +400,10 @@ def find_entry(item):
                         (not entry['pub'] or entry['pub'].search(pub)):
                     fallback = entry
                 continue
-        if entry['match'].search(name) and (not entry['pub'] or entry['pub'].search(pub)):
+        # A saved mapping was made from the cleaned name ("Foo Bar" for
+        # "Foo Bar (Intel) Pro"), so it is tried against that too.
+        hay = (name, clean_name(name).lower()) if entry.get('user') else (name,)
+        if any(entry['match'].search(h) for h in hay) and (not entry['pub'] or entry['pub'].search(pub)):
             return entry
     return fallback
 
