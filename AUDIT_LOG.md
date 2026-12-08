@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 2
-Current category / sweep: code quality #2
+Current category / sweep: code quality #3
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -59,6 +59,9 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 2 | code quality | 1 | 4 | 4 | 0 | no |
 | 2 | bugs | 1 | 1 | 1 | 0 | no |
 | 2 | security | 1 | 4 | 4 | 0 | no |
+| 2 | code quality | 2 | 0 | 0 | 0 | yes |
+| 2 | bugs | 2 | 3 | 3 | 0 | no |
+| 2 | security | 2 | 0 | 0 | 0 | yes |
 
 ### Stage 1 details
 
@@ -218,6 +221,15 @@ Security #1
 - `brew` and `clamscan` fell back to any match on PATH, which can name `~/bin` or `.`. The fallback now only accepts a folder that only root or the user can write. Test `test_tools_only_from_safe_folders`.
 - `--vt-key` help now says the key shows in `ps` and shell history and points to `VT_API_KEY`.
 - Held: `ai.protect_key` passes the API key to `security add-generic-password` on the command line, where `ps` can see it for a moment. Changing it touches credential storage and testing it means writing to the login keychain, so it is on the held list.
+
+Code quality #2: clean.
+
+Bugs #2
+- An `iocs.json` whose top level was a list (or whose `sha256` was not a list) raised AttributeError outside the per-check guard, so the whole malware scan failed. It is now a note, and only 64-digit hex strings are taken. Test `test_bad_ioc_file_does_not_stop_the_scan`.
+- A saved product mapping with a name pair written as a two-letter string (`"ab"`) passed as the pair ('a', 'b'), and non-string pairs got through to key building. Both are skipped. Test `test_saved_mapping_needs_two_names`.
+- When the keychain refused an AI API key with "Remember" ticked, nothing was said, and the next start came up without the key. The status bar now says the key is used for now but not remembered.
+
+Security #2: clean (saved AI mappings carry no update text and only database keys; the AI key is never written to the settings file in plain text; VirusTotal gets hashes only; every download URL is fixed https).
 
 ## Plan and milestones
 

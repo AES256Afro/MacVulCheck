@@ -704,6 +704,25 @@ class Reports(unittest.TestCase):
 
 
 class Hostile(unittest.TestCase):
+    def test_bad_ioc_file_does_not_stop_the_scan(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'iocs.json')
+            for content, count in (('["abc"]', 0), ('{"sha256": "x"}', 0),
+                                   ('{"sha256": ["%s", "%s"]}' % ('a' * 64, 'z' * 64), 1)):
+                with open(path, 'w') as f:
+                    f.write(content)
+                s = malware_scan.MalwareScanner(ioc_path=path)
+                self.assertEqual(len(s.load_iocs()), count)
+
+    def test_saved_mapping_needs_two_names(self):
+        from mvs import matcher
+        try:
+            self.assertEqual(matcher.use_user_products([{'match': '^x$', 'names': ['ab']},
+                                                        {'match': '^x$', 'names': [[1, 2]]},
+                                                        {'match': '^x$', 'names': [['v', 'p']]}]), 1)
+        finally:
+            matcher.use_user_products([])
+
     def test_csv_cells_cannot_be_formulas(self):
         self.assertEqual(report._csv_cell('=HYPERLINK("http://x")'), '\'=HYPERLINK("http://x")')
         self.assertEqual(report._csv_cell('@SUM(1)'), "'@SUM(1)")

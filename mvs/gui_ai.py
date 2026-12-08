@@ -140,8 +140,9 @@ class AiPanel:
             try:
                 conf['key'] = ai.protect_key(key, account=p)
                 self.saved_keys[p] = key
-            except OSError:
-                pass
+            except OSError as e:
+                # Not remembered; say so rather than let the next start come up without a key.
+                self.app.status.set('%s The key is used for now but not remembered.' % e)
 
     def _load_provider(self, p):
         if p not in ai.PROVIDERS:

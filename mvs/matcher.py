@@ -368,11 +368,15 @@ def use_user_products(raw_entries):
     used = 0
     for raw in raw_entries:
         try:
-            entry = P(raw['match'], [tuple(n) for n in raw.get('names') or []],
+            names = raw.get('names') or []
+            if not all(isinstance(n, (list, tuple)) for n in names):  # tuple('ab') would pass as a pair
+                continue
+            entry = P(raw['match'], [tuple(n) for n in names],
                       raw.get('update') or '', line=int(raw.get('line') or 1))
         except (KeyError, TypeError, ValueError, re.error):
             continue
-        if not entry['names'] or any(len(n) != 2 for n in entry['names']):
+        if not entry['names'] or any(len(n) != 2 or not all(isinstance(x, str) and x for x in n)
+                                     for n in entry['names']):
             continue
         entry['user'] = True
         PRODUCTS.append(entry)
