@@ -1,6 +1,7 @@
 """macOS helpers: command runner, property lists, preferences, console colors."""
 import json
 import os
+import shutil
 import plistlib
 import xml.parsers.expat
 import re
@@ -64,6 +65,21 @@ def tool(name):
 # "brew info" otherwise sends analytics and may update itself, which a check
 # (above all one run with --no-network) must not do.
 _ENV = dict(os.environ, HOMEBREW_NO_ANALYTICS='1', HOMEBREW_NO_AUTO_UPDATE='1', HOMEBREW_NO_ENV_HINTS='1')
+
+
+def which_trusted(name):
+    """shutil.which, but only from a folder other users cannot write to:
+    PATH can name ~/bin or '.', and the checks run these tools as you."""
+    found = shutil.which(name)
+    if not found:
+        return ''
+    try:
+        st = os.stat(os.path.dirname(os.path.realpath(found)))
+    except OSError:
+        return ''
+    if st.st_mode & 0o022 or st.st_uid not in (0, os.getuid()):
+        return ''
+    return found
 
 
 def run(args, timeout=60, input_bytes=None):

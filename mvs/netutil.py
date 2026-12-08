@@ -48,7 +48,7 @@ def _open(url, params, headers, timeout):
         return urllib.request.urlopen(req, timeout=timeout, context=ssl_context())
     except urllib.error.HTTPError as e:
         # NVD explains a rejected request in a "message" response header.
-        raise HttpError(e.code, e.headers.get('message') or e.reason or '')
+        raise HttpError(e.code, e.headers.get('message') or e.reason or '') from e
 
 
 def http_get_bytes(url, params=None, headers=None, timeout=60):

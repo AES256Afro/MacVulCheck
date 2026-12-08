@@ -56,8 +56,9 @@ def parse_args(argv=None):
     av.add_argument('--scan-timeout', type=int, default=3600, metavar='SECONDS',
                     help='give up waiting for a scan after this long (default 3600)')
     av.add_argument('--vt-key', metavar='KEY', default=os.environ.get('VT_API_KEY', ''),
-                    help='VirusTotal API key: look up the hashes of flagged files '
-                         '(or set VT_API_KEY). Only hashes are sent.')
+                    help='VirusTotal API key: look up the hashes of flagged files. Only hashes are '
+                         'sent. Prefer setting VT_API_KEY: a key given here shows in ps and in '
+                         'your shell history.')
     out = p.add_argument_group('output')
     out.add_argument('--out', metavar='DIR', default=os.path.join(HERE, 'reports'),
                      help='folder for the reports (default: reports)')

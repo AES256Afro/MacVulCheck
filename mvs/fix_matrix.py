@@ -182,8 +182,12 @@ def _fill_method(entry, first):
     if entry['confidence'] == 'name':
         steps.append('This match was made by name only. Open the CVE and confirm it is about '
                      'this program before acting.')
+    # Each name is checked on its own: both end up in shell commands, and a snapshot
+    # from another Mac (--inventory) can carry anything.
     formula, cask = first.get('brew') or '', first.get('cask') or ''
-    if (formula and _BREW_NAME.match(formula)) or (cask and _BREW_NAME.match(cask)):
+    formula = formula if _BREW_NAME.match(formula) else ''
+    cask = cask if _BREW_NAME.match(cask) else ''
+    if formula or cask:
         entry['method'] = 'brew'
         entry['brew'], entry['cask'] = formula, cask
         entry['command'] = brew_command(formula, cask)

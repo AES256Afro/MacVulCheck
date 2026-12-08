@@ -10,7 +10,6 @@ is read too when it is installed.
 import json
 import os
 import re
-import shutil
 import subprocess
 import time
 from datetime import datetime
@@ -182,7 +181,7 @@ def find_clamscan():
     for path in ('/opt/homebrew/bin/clamscan', '/usr/local/bin/clamscan'):
         if os.path.isfile(path):
             return path
-    return shutil.which('clamscan') or ''
+    return macutil.which_trusted('clamscan')
 
 
 def scan_targets(kind, path=''):

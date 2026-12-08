@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 2
-Current category / sweep: code quality #1
+Current category / sweep: code quality #2
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -56,6 +56,9 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 1 | design | 10 | 3 | 3 | 0 | no (limit reached) |
 | 1 | function | 10 | 0 | 0 | 0 | yes (limit reached) |
 | 1 | usability | 10 | 0 | 0 | 0 | yes (limit reached) |
+| 2 | code quality | 1 | 4 | 4 | 0 | no |
+| 2 | bugs | 1 | 1 | 1 | 0 | no |
+| 2 | security | 1 | 4 | 4 | 0 | no |
 
 ### Stage 1 details
 
@@ -195,10 +198,33 @@ Function #10: clean (full real check run end to end outside the sandbox; output 
 
 Usability #10: clean.
 
+### Stage 2 details
+
+Tools: pyflakes (clean throughout) and ruff with E, F, W, B, UP, SIM, S, PL and RUF rules. Style-only rules that do not fit a Python 3.8, standard-library code base were not acted on (printf-style formatting, `zip(strict=)`, `capture_output`, positional-argument counts, unused names in tuple unpacking).
+
+Code quality #1
+- `malware_scan._BIDI` held the four bidirectional control characters as literal text, which makes the source line display differently from what it contains (the "trojan source" pattern ruff flags as PLE2502). Written as `\u` escapes.
+- Errors raised inside `except` blocks in `ai.py` and `netutil.py` lost their cause (B904). They now chain with `from e`, or `from None` where the cause adds nothing.
+- `report._commands` had an unused loop variable.
+- `parse_install_history` tested the installer process name and then threw that result away; only the name test ever decided. The dead condition is gone. (`ai.extract_json` was on the list to check for returning a non-dict; it cannot, since it parses from the first `{` to the last `}`.)
+
+Bugs #1
+- `_fill_method` accepted an entry when either the formula or the cask name was valid, then built the command from the cask if there was one. A valid formula with an invalid cask produced a command with the invalid cask in it. Each name is now checked on its own and a bad one is dropped. Test `test_bad_brew_names_never_reach_a_command`.
+
+Security #1
+- The same fault was a shell injection path: an inventory snapshot from another Mac (`--inventory FILE`) with a valid formula and a cask such as `x; rm -rf ~` put that text into the fix script and into Run in Terminal. Closed by the fix above.
+- Fix scripts were written to a fixed folder, `$TMPDIR/MacVulCheck`. With TMPDIR set to /tmp another user could create or swap that folder before Terminal runs the script, which often runs sudo. Each script now goes in its own `mkdtemp` folder (0700), is created with `O_EXCL`, and removes itself and the folder when done. Tests `test_fix_script_goes_to_a_private_folder`; a generated script was run and left nothing behind.
+- CSV export wrote NVD descriptions and product names as they came; a value starting with `=`, `+`, `-` or `@` runs as a formula in a spreadsheet. Such cells get a leading `'`. Test `test_csv_cells_cannot_be_formulas`.
+- `brew` and `clamscan` fell back to any match on PATH, which can name `~/bin` or `.`. The fallback now only accepts a folder that only root or the user can write. Test `test_tools_only_from_safe_folders`.
+- `--vt-key` help now says the key shows in `ps` and shell history and points to `VT_API_KEY`.
+- Held: `ai.protect_key` passes the API key to `security add-generic-password` on the command line, where `ps` can see it for a moment. Changing it touches credential storage and testing it means writing to the login keychain, so it is on the held list.
+
 ## Plan and milestones
 
 ## Close the Gaps
 
 ## Held for approval
+- Keychain: `ai.protect_key` puts the AI API key on the `security` command line (visible in `ps` while it runs). The fix is to pass it on stdin with `security -i`. It changes how a credential is stored and has to be tested against the real login keychain. Approve the change and a test write of a dummy item?
+- Push: about 15 local commits on `main` (all of this audit) are not pushed to the public GitHub repo. Push them?
 
 ## Blocked (with reason)

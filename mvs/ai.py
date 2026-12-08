@@ -71,7 +71,7 @@ def extract_json(text):
     try:
         return json.loads(text[start:end + 1])
     except ValueError:
-        raise ModelError('The model answered with broken JSON. Try again or pick another model.')
+        raise ModelError('The model answered with broken JSON. Try again or pick another model.') from None
 
 
 def _computer_name():
@@ -126,20 +126,20 @@ class OpenAIStyleClient:
             finally:
                 e.close()
             if e.code in (401, 403):
-                raise ModelError('%s refused the request (HTTP %d): check the API key.' % (self.base, e.code))
-            raise ModelError('%s answered HTTP %d: %s' % (self.base, e.code, detail))
+                raise ModelError('%s refused the request (HTTP %d): check the API key.' % (self.base, e.code)) from e
+            raise ModelError('%s answered HTTP %d: %s' % (self.base, e.code, detail)) from e
         except (urllib.error.URLError, OSError) as e:
             raise ModelError('Could not reach %s (%s). Is the server running?'
-                             % (self.base, getattr(e, 'reason', e)))
+                             % (self.base, getattr(e, 'reason', e))) from e
 
     def _call(self, path, body=None, timeout=None):
         try:
             with self._send(path, body, timeout) as r:
                 return json.loads(r.read().decode('utf-8'))
         except OSError as e:
-            raise ModelError('%s stopped answering (%s).' % (self.base, e))
+            raise ModelError('%s stopped answering (%s).' % (self.base, e)) from e
         except ValueError:
-            raise ModelError('%s did not answer with JSON.' % self.base)
+            raise ModelError('%s did not answer with JSON.' % self.base) from None
 
     def _chat(self, body):
         """The answer text of a chat request sent with "stream": true."""
@@ -178,9 +178,9 @@ class OpenAIStyleClient:
                                       else 'reasoning, %d tokens' % thinking)
                 return ''.join(parts)
             except OSError as e:
-                raise ModelError('%s stopped answering (%s).' % (self.base, e))
+                raise ModelError('%s stopped answering (%s).' % (self.base, e)) from e
             except (ValueError, KeyError, IndexError, TypeError, AttributeError):
-                raise ModelError('Unexpected answer from %s.' % self.base)
+                raise ModelError('Unexpected answer from %s.' % self.base) from None
 
     def models(self):
         data = self._call('/v1/models', timeout=10)
@@ -217,7 +217,7 @@ class AnthropicClient:
         try:
             import anthropic
         except ImportError:
-            raise ModelError('The Claude option needs the anthropic package: pip install anthropic')
+            raise ModelError('The Claude option needs the anthropic package: pip install anthropic') from None
         self._sdk = anthropic
         self.model = (model or DEFAULT_CLAUDE_MODEL).strip()
         self.progress = None
@@ -225,7 +225,7 @@ class AnthropicClient:
             self.client = (anthropic.Anthropic(api_key=api_key, timeout=timeout) if api_key
                            else anthropic.Anthropic(timeout=timeout))
         except anthropic.AnthropicError as e:
-            raise self._translate(e)
+            raise self._translate(e) from e
 
     @property
     def label(self):
@@ -255,13 +255,13 @@ class AnthropicClient:
         try:
             return fn()
         except self._sdk.AnthropicError as e:
-            raise self._translate(e)
+            raise self._translate(e) from e
         except TypeError as e:
             # With no key, token or profile the SDK raises a plain TypeError
             # when it builds the request, not one of its own errors.
             if 'authentication' not in str(e):
                 raise
-            raise ModelError(NO_CLAUDE_CREDENTIALS)
+            raise ModelError(NO_CLAUDE_CREDENTIALS) from e
 
     def models(self):
         return self._call(lambda: [m.id for m in self.client.models.list()])

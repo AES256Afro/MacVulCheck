@@ -138,19 +138,20 @@ def shell_script(title, steps):
     lines += ['echo', 'echo %s' % _sh_quote(
         'Finished. Read the output above, then run the check again in MacVulCheck to confirm.')]
     # The script deletes itself so fix scripts do not pile up in the temp folder.
-    lines.append('rm -f "$0"')
+    lines.append('rm -f "$0"; rmdir "$(dirname "$0")" 2>/dev/null')
     return '\n'.join(lines) + '\n'
 
 
 def run_in_terminal(title, steps, admin=False):
     """Open a Terminal window that runs the steps and stays open. sudo asks
     for the password there. Returns (started, message)."""
-    folder = os.path.join(tempfile.gettempdir(), 'MacVulCheck')
-    os.makedirs(folder, exist_ok=True)
-    path = os.path.join(folder, 'fix-%s.command' % datetime.now().strftime('%Y%m%d-%H%M%S-%f'))
-    with open(path, 'w', encoding='utf-8') as f:
+    # A fresh private folder: with TMPDIR=/tmp a fixed folder name could be made
+    # or swapped by another user before Terminal runs the script (often with sudo).
+    folder = tempfile.mkdtemp(prefix='MacVulCheck-')
+    path = os.path.join(folder, 'fix-%s.command' % datetime.now().strftime('%Y%m%d-%H%M%S'))
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, stat.S_IRWXU)
+    with os.fdopen(fd, 'w', encoding='utf-8') as f:
         f.write(shell_script(title, steps))
-    os.chmod(path, stat.S_IRWXU)
     return _open(['-a', 'Terminal', path])
 
 

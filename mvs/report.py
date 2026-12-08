@@ -184,7 +184,7 @@ def _plan_rows(plan):
 
 def _commands(plan):
     rows = []
-    for title, entries in fix_matrix.plan_groups(plan):
+    for _title, entries in fix_matrix.plan_groups(plan):
         for p in entries:
             if p['command']:
                 rows.append('<tr><td>%s</td><td>%s</td></tr>' % (e(p['product']), _cmd(p['command'])))
@@ -460,10 +460,18 @@ def write_json(path, result):
         json.dump(result, f, indent=1, sort_keys=False, default=str)
 
 
+def _csv_cell(value):
+    # NVD descriptions and product names are outside text; a cell that starts like a
+    # formula would run as one when the CSV is opened in a spreadsheet.
+    if isinstance(value, str) and value[:1] in ('=', '+', '-', '@', '\t', '\r'):
+        return "'" + value
+    return value
+
+
 def write_csv(path, result):
     vuln = result.get('vulnerabilities') or {}
     with open(path, 'w', encoding='utf-8-sig', newline='') as f:
         w = csv.DictWriter(f, fieldnames=CSV_FIELDS, extrasaction='ignore')
         w.writeheader()
         for row in (vuln.get('findings') or []) + (vuln.get('name_matches') or []):
-            w.writerow(row)
+            w.writerow({k: _csv_cell(v) for k, v in row.items()})

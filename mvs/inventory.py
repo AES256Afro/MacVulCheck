@@ -14,7 +14,6 @@ import json
 import os
 import platform
 import re
-import shutil
 from datetime import datetime
 
 from . import macutil
@@ -222,7 +221,7 @@ def find_brew():
     for path in ('/opt/homebrew/bin/brew', '/usr/local/bin/brew'):
         if os.path.isfile(path) and os.access(path, os.X_OK):
             return path
-    return shutil.which('brew') or ''
+    return macutil.which_trusted('brew')
 
 
 def parse_brew(data):
@@ -279,9 +278,7 @@ def parse_install_history(entries):
     out = []
     for e in entries or []:
         name = str(e.get('displayName') or '')
-        if e.get('processName') not in ('softwareupdated', 'SoftwareUpdate', 'macOS Installer',
-                                         'OS X Installer', 'installer') and not _OS_UPDATE.match(name):
-            continue
+        # The name alone decides: Apple's updates come from several installer processes.
         if not _OS_UPDATE.match(name):
             continue
         when = e.get('date')

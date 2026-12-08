@@ -440,6 +440,19 @@ class FixPlan(unittest.TestCase):
         self.assertNotIn('never-shown', script)
         self.assertNotIn('\r', script)
 
+    def test_bad_brew_names_never_reach_a_command(self):
+        def entry():
+            return {'product': 'X', 'component': 'app', 'confidence': 'mapped', 'target_version': '2',
+                    'method': 'manual', 'command': '', 'steps': [], 'later_line_version': '',
+                    'later_line_count': 0, 'no_fixed_version_count': 0}
+        e = entry()
+        fix_matrix._fill_method(e, {'brew': 'git', 'cask': 'x; rm -rf ~'})
+        self.assertEqual(e['command'], 'brew upgrade git')
+        self.assertEqual(fix_matrix.combined_command([e]), 'brew upgrade git')
+        e = entry()
+        fix_matrix._fill_method(e, {'brew': '$(curl evil)', 'cask': ''})
+        self.assertEqual((e['method'], e['command']), ('manual', ''))
+
     def test_script_opens_software_update_once(self):
         su = 'open "%s"' % fix_matrix.SOFTWARE_UPDATE_URL
         plan = [{'product': name, 'installed_version': '1', 'cve_count': 2, 'worst_severity': 'High',
@@ -690,6 +703,32 @@ class Reports(unittest.TestCase):
         self.assertEqual(report.first_steps(result)[0][0], 'High')
 
 
+class Hostile(unittest.TestCase):
+    def test_csv_cells_cannot_be_formulas(self):
+        self.assertEqual(report._csv_cell('=HYPERLINK("http://x")'), '\'=HYPERLINK("http://x")')
+        self.assertEqual(report._csv_cell('@SUM(1)'), "'@SUM(1)")
+        self.assertEqual(report._csv_cell('Firefox'), 'Firefox')
+        self.assertEqual(report._csv_cell(9.8), 9.8)
+
+    def test_tools_only_from_safe_folders(self):
+        from mvs import macutil
+        with tempfile.TemporaryDirectory() as d:
+            tool = os.path.join(d, 'fakebrew')
+            with open(tool, 'w') as f:
+                f.write('#!/bin/sh\n')
+            os.chmod(tool, 0o755)
+            saved = os.environ['PATH']
+            os.environ['PATH'] = d
+            try:
+                os.chmod(d, 0o700)
+                self.assertEqual(macutil.which_trusted('fakebrew'), tool)
+                os.chmod(d, 0o777)
+                self.assertEqual(macutil.which_trusted('fakebrew'), '')
+            finally:
+                os.environ['PATH'] = saved
+                os.chmod(d, 0o700)
+
+
 class CommandLine(unittest.TestCase):
     def test_demo_run(self):
         import io
@@ -778,6 +817,26 @@ class FixActions(unittest.TestCase):
         self.assertEqual(actions.malware_action(gone)['open'], actions.LOGIN_ITEMS)
         self.assertIsNone(actions.malware_action({'category': 'File'})['open'])
         self.assertEqual(actions.virus_action({})['open'], actions.PRIVACY_SECURITY)
+
+    def test_fix_script_goes_to_a_private_folder(self):
+        seen = []
+        saved = actions._open
+        actions._open = lambda args: (seen.append(args), (True, ''))[1]
+        try:
+            actions.run_in_terminal('T', [('A', 'echo a')])
+            actions.run_in_terminal('T', [('A', 'echo a')])
+        finally:
+            actions._open = saved
+        paths = [args[-1] for args in seen]
+        try:
+            self.assertNotEqual(os.path.dirname(paths[0]), os.path.dirname(paths[1]))
+            for path in paths:
+                self.assertEqual(os.stat(path).st_mode & 0o777, 0o700)
+                self.assertEqual(os.stat(os.path.dirname(path)).st_mode & 0o777, 0o700)
+        finally:
+            for path in paths:
+                os.unlink(path)
+                os.rmdir(os.path.dirname(path))
 
     def test_shell_script(self):
         script = actions.shell_script("Bob's Mac", [('A', 'brew upgrade a'), ('B', 'sudo thing')])
