@@ -230,8 +230,15 @@ def parse_brew(data):
     for c in data.get('casks') or []:
         token = c.get('token') or ''
         for art in c.get('artifacts') or []:
+            names = []
             for app in (art.get('app') or []) if isinstance(art, dict) else []:
-                if isinstance(app, str) and app.endswith('.app'):
+                # ["Foo.app", {"target": "Bar.app"}] installs Foo.app as Bar.app.
+                if isinstance(app, dict) and names and isinstance(app.get('target'), str):
+                    names[-1] = app['target']
+                elif isinstance(app, str):
+                    names.append(app)
+            for app in names:
+                if app.endswith('.app'):
                     casks[os.path.basename(app)[:-4].lower()] = {
                         'token': token, 'outdated': bool(c.get('outdated')),
                         'auto_updates': bool(c.get('auto_updates'))}

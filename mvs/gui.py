@@ -147,10 +147,12 @@ def findings_rows(result):
                 how.append('Terminal: %s' % shell[0])
             if h.get('caution'):
                 how.append('Note: %s' % h['caution'])
-            label = h['severity'] if h['status'] == 'fail' else 'Low'
-            rows.append((label, 'Setting', '%s (now: %s)' % (h['title'], h['current']),
+            # Same severity as the report; the Area column says which ones are only suggested.
+            rows.append((h['severity'], 'Setting' if h['status'] == 'fail' else 'Suggested',
+                         '%s (now: %s)' % (h['title'], h['current']),
                          h.get('why') or '', '\n'.join(how), actions.setting_action(h)))
-    rows.sort(key=lambda r: SEV_RANK.get(r[0], 9))
+    # A suggestion is advice, so it ranks with the Low findings whatever its own severity.
+    rows.sort(key=lambda r: SEV_RANK.get('Low' if r[1] == 'Suggested' else r[0], 9))
     return rows
 
 

@@ -388,13 +388,21 @@ def find_entry(item):
     name = (item.get('name') or '').lower().strip()
     pub = (item.get('publisher') or '').lower()
     src = 'brew' if item.get('source') == 'brew' else 'app'
+    fallback = None
     for entry in PRODUCTS:
-        # Runtimes from installer receipts have no app bundle but keep their names.
-        if entry['src'] and entry['src'] != src and item.get('source') != 'pkg':
-            continue
+        if entry['src'] and entry['src'] != src:
+            # Runtimes from installer receipts have no app bundle but keep their
+            # names; an app entry still wins over a formula of the same name.
+            if item.get('source') != 'pkg':
+                continue
+            if entry['src'] == 'brew':
+                if fallback is None and entry['match'].search(name) and \
+                        (not entry['pub'] or entry['pub'].search(pub)):
+                    fallback = entry
+                continue
         if entry['match'].search(name) and (not entry['pub'] or entry['pub'].search(pub)):
             return entry
-    return None
+    return fallback
 
 
 def fill(text, version):
@@ -608,8 +616,8 @@ def os_target(os_info):
         # Apple's own records name the release: "macOS Sequoia".
         keys.add('apple:macos' + norm(os_info['marketing_name']))
     return {
-        'kind': 'os', 'name': 'macOS', 'version': os_info.get('version') or '',
-        'shown_version': os_info.get('version') or '', 'keys': keys, 'vendor_names': keys,
+        'kind': 'os', 'name': 'macOS', 'version': str(os_info.get('version') or ''),
+        'shown_version': str(os_info.get('version') or ''), 'keys': keys, 'vendor_names': keys,
         'confidence': 'mapped', 'entry': None, 'esr_of': '', 'item': {},
     }
 
@@ -684,6 +692,11 @@ class Matcher:
 
         targets, coverage = [], []
         for item in inventory.get('software') or []:
+            if not isinstance(item, dict):
+                continue
+            # A hand-written --inventory file can hold 120 where 120.0 was meant.
+            item = dict(item, **{k: str(item[k]) for k in ('name', 'version', 'publisher')
+                                 if item.get(k) is not None and not isinstance(item[k], str)})
             target, row = self._app_target(item)
             coverage.append(row)
             if target:
@@ -867,7 +880,12 @@ class Matcher:
         names = target['vendor_names'] if target['kind'] == 'os' else target['keys']
         best = None
         for entry in cve.get('affected') or []:
-            if name_key(entry['vendor'], entry['product']) not in names:
+            key = name_key(entry['vendor'], entry['product'])
+            if key not in names:
+                continue
+            # Vendor records do not mark ESR, so plain Firefox ranges would
+            # flag a current ESR build; its own product name is checked instead.
+            if target['kind'] == 'app' and target.get('esr_of') and key == target['esr_of']:
                 continue
             if not _platform_ok(entry.get('platforms')):
                 continue
@@ -878,7 +896,8 @@ class Matcher:
                     target['version'], detail['fixed'].replace('after ', '')):
                 continue
             detail = dict(detail, open=False, basis='vendor',
-                          unbounded=detail['range'] == 'all versions')
+                          unbounded=not detail['fixed'] and detail['range'] in (
+                              'all versions', 'all versions not listed as fixed'))
             if best is None or (detail['fix_exact'] and not best['fix_exact']):
                 best = detail
         return best

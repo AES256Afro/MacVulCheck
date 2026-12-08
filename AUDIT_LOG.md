@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 2
-Current category / sweep: bugs #6
+Current category / sweep: bugs #7
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -69,6 +69,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 2 | bugs | 4 | 1 | 1 | 0 | no |
 | 2 | security | 4 | 0 | 0 | 0 | yes (retired: 3 clean in a row) |
 | 2 | bugs | 5 | 1 | 1 | 0 | no |
+| 2 | bugs | 6 | 6 | 6 | 0 | no |
 
 ### Stage 1 details
 
@@ -254,6 +255,14 @@ Security #4: clean (re-read actions, fix script rendering, report escaping and A
 
 Bugs #5
 - The finish notification (quality of life #5) tracked only the main window's Activate/Deactivate events, so with the Explain window in front the app counted as in the background and would notify needlessly. The events are now bound for every window of the app. (Checked: a blocked `ps` already adds a "Process list not readable" note, so "0 processes" in a sandbox was explained in the report.)
+
+Bugs #6 (independent review of matcher.py and inventory.py)
+- Firefox ESR was flagged by plain Firefox vendor ranges: the ESR target also carries the `mozilla:firefox` key so NVD's ESR-marked CPEs match, and the vendor-range path lacked the ESR check the CPE path has. Vendor entries for the plain product are now skipped for an ESR target. Test `test_esr_ignores_plain_firefox_vendor_ranges`.
+- A vendor entry with default "affected" and no versions was not treated as unbounded, so the one-year age cutoff never applied and 2017 records counted as confirmed findings. Test `test_vendor_record_without_versions_ages_out`.
+- A hand-written `--inventory` file with a number as a version (`3.0`) crashed the scan on `.strip()`. Item fields and the macOS version are turned into text first; non-object items are skipped. Test `test_numbers_in_a_hand_written_inventory`.
+- `parse_brew` keyed casks by the source app name when the cask renames it (`{"target": "Bar.app"}`), so the installed app never linked to its cask. Covered in `test_brew`.
+- A pkg receipt named "Wireshark" matched the Homebrew formula entry before the app entry, because pkg items skip the kind filter. Formula entries are now a fallback for pkg items.
+- (In the same commit: suggested settings in the window's findings list show their real severity, labelled "Suggested", and still sort below failed settings.)
 
 ## Plan and milestones
 

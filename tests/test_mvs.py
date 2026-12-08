@@ -299,6 +299,7 @@ class ProductMap(unittest.TestCase):
         self.assertIsNone(matcher.find_entry(app('Git', '2.50', source='app')))
         self.assertIsNotNone(matcher.find_entry(app('git', '2.50', source='brew')))
         self.assertIsNone(matcher.find_entry(app('google chrome', '150', source='brew')))
+        self.assertEqual(matcher.find_entry(app('Wireshark', '4.4', source='pkg'))['src'], 'app')
         self.assertEqual(m._app_target(app('Steam', '1.0', 'Valve'))[1]['status'], 'not-comparable')
 
     def test_guess_keys(self):
@@ -363,6 +364,22 @@ class Matching(unittest.TestCase):
         self.assertEqual(ids(match(cves, inv(app('Firefox', '140.0')))), ['CVE-R'])
         self.assertEqual(ids(match(cves, inv(app('Firefox ESR', '140.2')))), ['CVE-E'])
 
+    def test_esr_ignores_plain_firefox_vendor_ranges(self):
+        cves = [aff_cve('CVE-PLAIN', 'Mozilla', 'Firefox', [{'v': '0', 'status': 'affected', 'lt': '150.0'}]),
+                aff_cve('CVE-ESR', 'Mozilla', 'Firefox ESR', [{'v': '0', 'status': 'affected', 'lt': '140.9'}])]
+        self.assertEqual(ids(match(cves, inv(app('Firefox ESR', '140.2')))), ['CVE-ESR'])
+
+    def test_vendor_record_without_versions_ages_out(self):
+        cves = [aff_cve('CVE-OLD', 'Microsoft', 'Edge', [], published='2017-05-12', default='affected'),
+                aff_cve('CVE-NEW', 'Microsoft', 'Edge', [], published='2999-01-01', default='affected')]
+        r = match(cves, inv(app('Microsoft Edge', '158.0.1.1')))
+        self.assertEqual(ids(r), ['CVE-NEW'])
+
+    def test_numbers_in_a_hand_written_inventory(self):
+        r = match([], {'software': [{'name': 'VLC', 'version': 3.0, 'source': 'app'}, 'junk'],
+                       'os': {'version': 15.6}})
+        self.assertEqual(r['coverage'][1]['version'], '3.0')
+
 
 class MacosMatching(unittest.TestCase):
     CVES = [
@@ -404,6 +421,9 @@ class Inventory(unittest.TestCase):
         self.assertEqual([(f['name'], f['version'], f['source'], f['brew']) for f in formulae],
                          [('git', '2.50.1', 'brew', 'git')])
         self.assertIn('firefox', [c for c in casks.values()] + list(casks.keys()))
+        casks, _ = parse_brew({'casks': [{'token': 'foo', 'artifacts': [
+            {'app': ['Foo Installer.app', {'target': 'Foo.app'}]}]}]})
+        self.assertEqual(list(casks), ['foo'])
 
     def test_install_history(self):
         entries = [{'displayName': 'macOS Sequoia 15.6.1', 'displayVersion': '15.6.1',
@@ -1196,7 +1216,8 @@ class Window(unittest.TestCase):
 
     def test_findings_rows(self):
         rows = gui.findings_rows(self.RESULT)
-        self.assertEqual([r[0] for r in rows], ['Critical', 'High', 'Medium', 'Low'])
+        self.assertEqual([r[0] for r in rows], ['Critical', 'High', 'Medium', 'High'])
+        self.assertEqual(rows[3][1], 'Suggested')  # shown with its own severity, as in the report
         fv = rows[0]
         self.assertEqual(fv[2], 'FileVault is on (now: Off)')
         self.assertIn('Terminal: sudo fdesetup enable', fv[4])
