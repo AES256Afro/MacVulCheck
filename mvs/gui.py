@@ -151,7 +151,8 @@ def findings_rows(result):
                 how.append('Note: %s' % h['caution'])
             # Same severity as the report; the Area column says which ones are only suggested.
             rows.append((h['severity'], 'Setting' if h['status'] == 'fail' else 'Suggested',
-                         '%s (now: %s)' % (h['title'], h['current']),
+                         # State first: a cut-off "FileVault is on (now: ..." reads as all clear.
+                         'Now: %s. Goal: %s' % (h['current'], h['title']),
                          h.get('why') or '', '\n'.join(how), actions.setting_action(h)))
     # A suggestion is advice, so it ranks with the Low findings whatever its own severity.
     rows.sort(key=lambda r: SEV_RANK.get('Low' if r[1] == 'Suggested' else r[0], 9))
@@ -708,7 +709,9 @@ class App:
             'On' if v['on'] else 'Off', '%s\n%s on record, %d unresolved' % (
                 'XProtect checks files when they open' if v['realtime'] else 'XProtect launch scans OFF',
                 plural(v['detections'], 'detection'), v['unresolved']),
-            'Critical' if not v['on'] or v['unresolved'] else 'Low'))
+            # The colour answers "is it on?", as in the HTML report; an
+            # unresolved detection is in the text and leads "Do these first".
+            'Critical' if not v['on'] else 'Low'))
         self._card('malware', s.get('malware'), lambda v: (
             str(v['leads']), '%s to review, %d serious' % ('lead' if v['leads'] == 1 else 'leads', v['serious']),
             'High' if v['serious'] else 'Medium' if v['leads'] else 'Low'))

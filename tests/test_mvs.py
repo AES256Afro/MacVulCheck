@@ -1560,11 +1560,11 @@ class Window(unittest.TestCase):
         self.assertEqual([r[0] for r in rows], ['Critical', 'High', 'Medium', 'High'])
         self.assertEqual(rows[3][1], 'Suggested')  # shown with its own severity, as in the report
         fv = rows[0]
-        self.assertEqual(fv[2], 'FileVault is on (now: Off)')
+        self.assertEqual(fv[2], 'Now: Off. Goal: FileVault is on')
         self.assertIn('Terminal: sudo fdesetup enable', fv[4])
         self.assertEqual(rows[1][3], '/tmp/bad')
         # a warning is advice, so it ranks below real problems whatever its own severity
-        self.assertEqual(rows[3][2], 'Guest account is off (now: On)')
+        self.assertEqual(rows[3][2], 'Now: On. Goal: Guest account is off')
         self.assertIn('Note: Guests lose access', rows[3][4])
         self.assertTrue(fv[5]['admin'] and fv[5]['run'])
         self.assertEqual(rows[1][5]['open'], actions.PRIVACY_SECURITY)

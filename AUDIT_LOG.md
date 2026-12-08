@@ -87,6 +87,9 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 2 | bugs | 21 | 0 | 0 | 0 | yes (retired: 3 clean in a row) |
 | 3 | new features | 1 | 1 | 1 | 0 | no |
 | 3 | optimization | 1 | 1 | 1 | 0 | no |
+| 3 | visual | 1 | 1 | 1 | 0 | no |
+| 3 | usability | 1 | 1 | 1 | 0 | no |
+| 3 | quality of life | 1 | 0 | 0 | 0 | yes |
 
 ### Stage 1 details
 
@@ -374,6 +377,14 @@ New features #1
 
 Optimization #1
 - Profiling the software check of this Mac's snapshot: `versioncmp._tokens` took 0.95 s of 2.3 s, re-splitting the same version strings about 320,000 times. It and `cve_fetcher.norm` are now cached (tokens returned as tuples so cached values cannot be changed). The check went from about 1.2 s to 0.57 s with the same 712 findings.
+
+Visual #1
+- The XProtect card in the window was coloured by detections even when XProtect was off. Its colour now answers "is it on?" (red when off, green when on), as the HTML report does; unresolved detections stay in the card text and lead "Do these first".
+
+Usability #1
+- Setting rows in the Other findings tab read "FileVault is on (now: Off)", and the column cuts that to "FileVault is on (now: ..." which reads as all clear. They now lead with the state: "Now: Off. Goal: FileVault is on". Tests updated.
+
+Quality of life #1: clean. Read the full CLI output of a real run and every window tab at 1060x760: progress lines, the summary counts, the report and fix-plan paths with the "review it, then run it" note, Command-1 to 5 tab keys, and the copy and open buttons. Nothing to change.
 
 ## Plan and milestones
 
