@@ -126,6 +126,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | readability | 6 | 5 | 5 | 0 | no |
 | 3 | usability | 9 | 2 | 2 | 0 | no |
 | 3 | visual | 9 | 1 | 1 | 0 | no |
+| 3 | new features | 9 | 0 | 0 | 0 | yes |
 
 ### Stage 1 details
 
@@ -552,6 +553,8 @@ Usability #9
 
 Visual #9
 - A full offline check of this Mac (kept out of the repo), read in the browser at desktop width. With the sweep 5 wording, a Mac whose autostart entries are all launch items read "24 autostart entries (24 of them launch agents and daemons)". One helper, `malware_scan.autostart_text`, now gives "24 autostart entries (all launch agents and daemons)", "3 autostart entries (1 of them ...)" or "no autostart entries" for the CLI and the report. Test `test_autostart_text`.
+
+New features #9: clean. This Mac's fix script read top to bottom: each program says why it is not a Homebrew update, how to do it by hand, how many CVEs have no exact fixed version, and when the fix is only on a newer release line.
 
 ## Plan and milestones
 
