@@ -48,16 +48,30 @@ def new_file(path, binary=False, perms=0o666, **kwargs):
     return os.fdopen(fd, 'wb' if binary else 'w', **kwargs)
 
 
-def load_json(path, max_size=64 << 20):
+def load_json(path, max_size=64 << 20, named=False):
     """json.load of a regular file at most max_size bytes. JSON nested too deep to
     parse is a ValueError like any other bad file, not a RecursionError that ends
-    the run; the reports, settings and npm folders read this way are the user's."""
-    with open_regular(path, binary=False, max_size=max_size, encoding='utf-8') as f:
+    the run: the files read this way sit in folders their user can write. named:
+    the person gave this path themselves, so a pipe (--inventory /dev/stdin) is fine."""
+    opened = open(path, encoding='utf-8') if named else \
+        open_regular(path, binary=False, max_size=max_size, encoding='utf-8')
+    with opened as f:
         try:
             return json.load(f)
-        except (RecursionError, MemoryError) as e:
+        except RecursionError as e:
             raise ValueError('%s is nested too deeply to read' % path) from e
+        except MemoryError as e:
+            raise ValueError('%s is too large to read' % path) from e
 
+
+def load_json_dict(path):
+    """A JSON file whose top level is an object, or {} when it is missing, unreadable
+    or something else."""
+    try:
+        data = load_json(path)
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
 
 def open_regular(path, binary=True, max_size=None, **kwargs):
     """open(path) for reading that refuses anything but a regular file. Opening a
@@ -167,7 +181,7 @@ def run_json(args, timeout=120):
 # RecursionError: a binary plist nested thousands of levels deep, which any app or
 # launch agent file can be.
 _PLIST_ERRORS = (OSError, plistlib.InvalidFileException, xml.parsers.expat.ExpatError, ValueError, TypeError,
-                AttributeError, OverflowError, RecursionError, MemoryError)
+                 AttributeError, OverflowError, RecursionError, MemoryError)
 # Real Info.plist and launchd files are KB.
 _PLIST_MAX = 16 << 20
 

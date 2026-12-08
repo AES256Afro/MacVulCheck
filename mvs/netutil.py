@@ -87,13 +87,13 @@ def _open(url, params, headers, timeout, data=None):
 
 # A connection dropped in the status line, the headers or the body raises these
 # rather than OSError, and every caller handles network trouble as OSError.
-_CUT_SHORT = (http.client.HTTPException, EOFError)
+CUT_SHORT = (http.client.HTTPException, EOFError)
 
 
 def _cut_short_as_oserror(call, *args, **kwargs):
     try:
         return call(*args, **kwargs)
-    except _CUT_SHORT as e:
+    except CUT_SHORT as e:
         raise OSError('the connection closed before the whole answer arrived (%s)'
                       % e.__class__.__name__) from e
 
@@ -160,7 +160,7 @@ def http_download(url, dest, timeout=120, progress=None):
         while True:
             try:
                 chunk = r.read(1 << 18)
-            except _CUT_SHORT as e:
+            except CUT_SHORT as e:
                 raise OSError('the download stopped before the end (%s)' % e.__class__.__name__) from e
             if not chunk:
                 break

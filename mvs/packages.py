@@ -72,7 +72,7 @@ def node_packages(folders=NODE_DIRS):
             subs = [os.path.join(entry, s) for s in _listdir(os.path.join(folder, entry))] \
                 if entry.startswith('@') else [entry]
             for sub in subs:
-                info = _read_json(os.path.join(folder, sub, 'package.json'))
+                info = macutil.load_json_dict(os.path.join(folder, sub, 'package.json'))
                 if isinstance(info.get('name'), str) and isinstance(info.get('version'), str):
                     out.append({'ecosystem': 'npm', 'name': info['name'], 'version': info['version'],
                                 'location': folder})
@@ -84,14 +84,6 @@ def _listdir(path):
         return sorted(os.listdir(path))
     except OSError:
         return []
-
-
-def _read_json(path):
-    try:
-        data = macutil.load_json(path)
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
 
 
 def _dicts(value):

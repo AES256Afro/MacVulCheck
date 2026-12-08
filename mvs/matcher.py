@@ -354,10 +354,8 @@ USER_PRODUCTS_FILE = 'user_products.json'
 
 def load_user_products(path):
     """Entries the person approved in the window (data/user_products.json)."""
-    try:
-        return list(macutil.load_json(path).get('products') or [])
-    except (OSError, ValueError, AttributeError):
-        return []
+    products = macutil.load_json_dict(path).get('products')
+    return [p for p in products if isinstance(p, dict)] if isinstance(products, list) else []
 
 
 def save_user_product(path, entry):

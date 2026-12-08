@@ -68,11 +68,7 @@ WINDOW_SETTINGS = 'window_settings.json'
 
 def load_choices(data_dir):
     """The options picked last time (parts, scan, download), or {}."""
-    try:
-        data = macutil.load_json(os.path.join(data_dir, WINDOW_SETTINGS))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
+    return macutil.load_json_dict(os.path.join(data_dir, WINDOW_SETTINGS))
 
 
 def save_choices(data_dir, choices):

@@ -151,7 +151,7 @@ When the folder already holds a report of the same Mac and the same kind of run,
 **CVE collection** (`mvs/cve_fetcher.py`). Downloads the NVD JSON 2.0 yearly feeds and the "modified" feed, verifies each against its published SHA-256, and keeps the records that can apply to macOS software in SQLite, indexed by product. No API key and no rate limit, because it never calls the NVD search API. A failed or altered download is rolled back.
 
 **Matching** (`mvs/matcher.py`). The inventory (`mvs/inventory.py`) comes from `system_profiler SPApplicationsDataType` (apps, their signer, and whether they came from the App Store), `brew info --installed` (formulae and casks), installer receipts in /var/db/receipts (Node.js, Java and other runtimes), python.org's Python framework, and `sw_vers`. Each version is compared with the CVE ranges.
-- 182 common products are in a product map that knows how NVD and the vendor name them, and whether the entry is an app or a Homebrew formula (the `git` formula and an app called Git are different programs).
+- 188 common products are in a product map that knows how NVD and the vendor name them, and whether the entry is an app or a Homebrew formula (the `git` formula and an app called Git are different programs).
 - Records reviewed by NVD are evaluated the way NVD defines them, including "application X running on macOS". Records for the Windows, Linux, Android or iOS edition of a program do not match.
 - Records NVD has not reviewed yet are evaluated on the vendor's own ranges, keeping only those whose platform list includes macOS or names no platform.
 - macOS itself is matched by version against Apple's records. A record that names macOS with no version counts as fixed once a macOS update was installed after its publication date (from /Library/Receipts/InstallHistory.plist).
@@ -195,7 +195,7 @@ Apple patches the current macOS and the two releases before it. A Mac on an olde
 python3 -m unittest discover -s tests
 ```
 
-149 tests, no network or particular Mac state needed. The model client tests talk to a fake server on 127.0.0.1. The window tests are skipped on a Python without tkinter, and the test that opens the window on the demo data is skipped where no window server is reachable (SSH, a sandbox).
+152 tests, no network or particular Mac state needed. The model client tests talk to a fake server on 127.0.0.1. The window tests are skipped on a Python without tkinter, and the test that opens the window on the demo data is skipped where no window server is reachable (SSH, a sandbox).
 
 ## Layout
 

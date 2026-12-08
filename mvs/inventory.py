@@ -330,7 +330,7 @@ def save_snapshot(inventory, path):
 
 def load_snapshot(path):
     try:
-        inv = macutil.load_json(path)
+        inv = macutil.load_json(path, named=True)
     except OSError as err:
         raise ValueError('cannot read the inventory snapshot %s: %s' % (path, err.strerror or err)) from err
     except ValueError as err:

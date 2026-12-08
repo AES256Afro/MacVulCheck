@@ -200,7 +200,7 @@ class OpenAIStyleClient:
         try:
             with self._send(path, body, timeout) as r:
                 return json.loads(self._read_all(r).decode('utf-8'))
-        except OSError as e:
+        except (OSError, *netutil.CUT_SHORT) as e:
             raise ModelError('%s stopped answering (%s).' % (self.base, e)) from e
         except ValueError:
             raise ModelError('%s did not answer with JSON.' % self.base) from None
@@ -216,7 +216,7 @@ class OpenAIStyleClient:
                     data = json.loads(self._read_all(r).decode('utf-8'))  # a server that ignores "stream"
                     return data['choices'][0]['message'].get('content') or ''
                 return self._read_stream(r)
-            except OSError as e:
+            except (OSError, *netutil.CUT_SHORT) as e:
                 raise ModelError('%s stopped answering (%s).' % (self.base, e)) from e
             except (ValueError, KeyError, IndexError, TypeError, AttributeError):
                 raise ModelError('Unexpected answer from %s.' % self.base) from None
@@ -435,13 +435,12 @@ def forget_key(account='api-key'):
 
 
 def load_settings(data_dir):
-    try:
-        settings = macutil.load_json(os.path.join(data_dir, SETTINGS_FILE))
-    except (OSError, ValueError):
-        settings = {}
-    settings.setdefault('provider', 'local')
+    settings = macutil.load_json_dict(os.path.join(data_dir, SETTINGS_FILE))
+    if settings.get('provider') not in PROVIDERS:
+        settings['provider'] = 'local'
     for p in PROVIDERS:
-        settings.setdefault(p, {})
+        if not isinstance(settings.get(p), dict):
+            settings[p] = {}
     return settings
 
 

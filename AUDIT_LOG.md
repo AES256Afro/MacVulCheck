@@ -154,6 +154,8 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 5 | bugs | 7 | 3 | 3 | 0 | no |
 | 5 | security | 7 | 4 | 4 | 0 | no |
 | 5 | code quality | 6 | 9 | 9 | 0 | no |
+| 5 | bugs | 8 | 8 | 8 | 0 | no |
+| 5 | code quality | 7 | 11 | 11 | 0 | no |
 
 ### Stage 1 details
 
@@ -707,7 +709,19 @@ Bugs #7, security #7, code quality #6 (three independent reviews on `git archive
 - The database sync time is escaped in the HTML report like every other value (security hardening; the value is made locally).
 - `launch_items` repeated the plist loading in macutil; `macutil.load_plist` returns None for unreadable files and the error tuple and size limit are private again. The cron job filter is one function; the "larger than" error in `_body` is built in one place; report.py imports macutil like the other modules (code quality).
 - README: Explain sends a short list of hosts entries, SSH key comments or proxy addresses for those rows, not a hosts file line; `mvs/netutil.py` is in the file list; 149 tests (code quality).
-- Tests: the window, tool table, redaction and autostart tests moved to the classes they test; the four tests that call `mvs.packages` directly sit in a new Packages class; repeated local imports removed (code quality).
+- Tests: the window, tool table, redaction and autostart tests moved to the classes they test; the four tests that call `mvs.packages` directly sit in a new Packages class; the gui and gui_ai local imports removed (code quality; more were left, see code quality #7).
+
+Bugs #8, code quality #7 (independent reviews on `git archive` copies; the security #8 review is reported with sweep 9; each new test fails on the old code; demo outputs and a real snapshot's offline result byte-identical; a full offline check of this Mac gives the same 712 CVE findings, 5 malware leads and 24 autostart entries)
+- Regression from sweep 7: a comment line ending in `|` or `\` joined the next line, and the joined line was then skipped as a comment, so `# | Aliases |` above `curl ... | sh` hid it. A comment never continues now, and a `|` or `\` inside a trailing comment (`export A=1 # see C:\`) does not either (bugs, code quality).
+- The `sh ... $(curl` check from sweep 7 matched any `.sh` path with an unrelated `$(curl` on the line (a dynamic-DNS cron job, a prompt that shows the public IP) and missed `eval "$(curl ...)"`, `source <(curl ...)` and `. <(curl ...)`. It now needs what runs the download: eval, source or `.` with `$(curl` or `<(curl`, or a shell with `-c "$(curl` or `<(curl` (bugs).
+- `curl -s "https://x/?a=1&b=2" | bash` and `curl ... 2>&1 | sh` went unflagged: the `&` in the URL or redirection was taken as the end of the command. Quoted text is skipped whole and `&` in `2>&1` or `>&-` is not a separator (bugs).
+- `| /usr/bin/env bash` and `| env -i PATH=/bin sh` went unflagged, and the base64 rule still used the old pipe pattern; all pipe rules use `_PIPE_TO`, which allows a path before sudo or env and `NAME=value` words (bugs, code quality).
+- `--inventory /dev/stdin` and `--inventory <(cmd)` stopped working in sweep 7: the snapshot is a path the person names, so `load_json(named=True)` opens it as given (bugs). Test `test_snapshot_from_a_pipe`.
+- A streamed AI answer cut off mid-chunk raised a raw `IncompleteRead`; it is "stopped answering" now (bugs). Test `test_stream_cut_short_is_a_model_error`.
+- An `ai_settings.json` that is not an object, or has a provider entry that is not one, stopped the window from opening. `macutil.load_json_dict` returns `{}` for any of these and the AI, window, user products and npm readers share it (bugs, code quality). Test `test_damaged_settings_file`.
+- `MAILTO = me` (spaces around `=`, which crontab allows) counted as a cron job (bugs).
+- `load_json` says "too large" for MemoryError, not "nested too deeply"; unused `ok` results are `_ok`; README says 188 products, the real map size (code quality).
+- Tests: the cron tests no longer read this Mac's `/etc/crontab` (the old mock patched a function no longer used); every import is at the top; the report, window and package action tests moved to Reports, Window and FixActions; temporary homes are removed after each test (code quality). 152 tests.
 
 ## Stage 4: midpoint review
 
