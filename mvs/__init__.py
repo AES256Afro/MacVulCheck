@@ -1,5 +1,5 @@
 """MacVulCheck - macOS vulnerability, virus and malware checker with a fix matrix."""
-__version__ = "1.0.1"
+__version__ = "1.1.0"
 
 SEVERITY_ORDER = {'Critical': 0, 'High': 1, 'Medium': 2, 'Low': 3, 'Info': 4, 'Unknown': 5}
 
