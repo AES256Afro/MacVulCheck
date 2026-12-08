@@ -53,6 +53,20 @@ class Window(unittest.TestCase):
                       if 'group' in app.plan_tree.item(i, 'tags')]
             self.assertTrue(groups)
             self.assertTrue(all(any(g.startswith(s) for s in gui.SHORT_GROUPS.values()) for g in groups))
+            # Commands from a report read back from disk are not run; a live result shows them in full.
+            long_step = {'run': [('a', 'brew upgrade a'), ('b', 'sudo defaults write x ' + 'y' * 80 + '; curl z')],
+                         'admin': True, 'caution': ''}
+            with mock.patch.object(gui.messagebox, 'showinfo') as info, \
+                    mock.patch.object(gui.messagebox, 'askokcancel', return_value=False) as ask, \
+                    mock.patch.object(gui.actions, 'run_in_terminal') as run:
+                app.from_disk = True
+                app.run_action('x', long_step)
+                info.assert_called_once()
+                ask.assert_not_called()
+                app.from_disk = False
+                app.run_action('x', long_step)
+                self.assertIn('; curl z', ask.call_args[0][1])
+                run.assert_not_called()
             # Return does what a double-click does, for keyboard use.
             for tree in (app.plan_tree, app.find_tree):
                 self.assertTrue(tree.bind('<Return>'))

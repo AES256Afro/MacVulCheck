@@ -25,7 +25,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime
 
-from . import macutil
+from . import macutil, netutil
 from .cve_fetcher import norm
 from .matcher import COMPANY_WORDS, clean_name
 
@@ -91,17 +91,34 @@ def _computer_name():
 # --password=..., token=... in a URL, user:pass@host). Each pattern keeps group 1 and
 # masks the rest. No two unbounded repeats sit next to each other, so the time stays
 # linear on long whitespace runs.
-_VALUE = r'(?:"[^"\n]{1,200}"|\'[^\'\n]{1,200}\'|[^\s"\'&;]{4,})'
+# A closing quote may be missing: details are cut at 300 characters.
+_VALUE = r'(?:"[^"\n]{1,200}"?|\'[^\'\n]{1,200}\'?|[^\s"\'&;]{4,})'
 _SECRETS = [re.compile(p) for p in (
     r'(?i)((?:authorization|proxy-authorization):[ \t]*(?:(?:bearer|basic|token)[ \t]+)?)' + _VALUE,
     r'(?i)(cookie:[ \t]*)[^\n"\']+',
-    r'(?i)(\b\w*(?:api[_-]?key|access[_-]?key|token|secret|password|passwd|pwd)\w*["\']?[ \t]*[=:][ \t]*)' + _VALUE,
+    r'(?i)(\b\w{0,40}(?:api[_-]?key|access[_-]?key|token|secret|password|passwd|pwd|signature|credential)'
+    r'\w{0,40}["\']?[ \t]*=[ \t]*)' + _VALUE,
+    # After a colon only a quoted value or one with a digit: CVE text says "token: validation",
+    # and C++ names have "Tokenizer::parseError".
+    r'(?i)(\b\w{0,40}(?:api[_-]?key|access[_-]?key|token|secret|password|passwd|pwd)["\']?[ \t]*:(?!:)[ \t]*)'
+    r'(?:"[^"\n]{1,200}"?|\'[^\'\n]{1,200}\'?|(?=[^\s"\'&;]{0,200}\d)[^\s"\'&;]{4,})',
+    # snake_case names with a space before the value (aws configure set aws_secret_access_key X)
+    # Only a key-like value: CVE text names snake_case parameters ("the secret_key parameter").
+    r'(?i)(\b[a-z0-9]{1,40}(?:_[a-z0-9]{1,40}){0,6}_(?:key|token|secret|password)[ \t]+)'
+    r'(?=[^\s]{0,200}\d)[A-Za-z0-9/+=_-]{16,}',
+    r'(?i)([?&]sig=)[^&\s"\']+',
     r'(?i)((?:^|\s)--?(?:api[_-]?key|token|secret|password|passwd|pwd|auth)[ \t]+)' + _VALUE,
     r'(://[^/\s:@]{1,200}:)[^@\s/]{1,200}(?=@)',
-    r'((?:^|\s)-u[ \t]*[^\s:]{1,200}:)\S+',
-    r'(\bmysql\w*\b[^|;\n]{0,200}?\s-p)\S+',
-    r'()\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})',
+    r'((?:^|\s)(?:-u|--user)[ \t=]*[^\s:]{1,200}:)\S+',
+    r'(\bmysql\w{0,20}\b[^|;\n]{0,200}?\s-p)\S+',
+    r'(\bsshpass\b[^|;\n]{0,200}?\s-p[ \t]*)\S+',
+    r'(\bredis-cli\b[^|;\n]{0,200}?\s-a[ \t]+)\S+',
+    r'(-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----)[^-]{0,10000}(?:-----END [A-Z ]{0,40}PRIVATE KEY-----)?',
+    r'()\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[abposr]-[A-Za-z0-9-]{10,}'
+    r'|glpat-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{35})',
 )]
+# Another account's folder names that person.
+_OTHER_HOME = re.compile(r'/Users/(?!Shared(?:/|\b))[^/\s"\']+')
 
 
 def redact(text):
@@ -112,7 +129,8 @@ def redact(text):
         text = pattern.sub(lambda m: m.group(1) + '[removed]', text)
     home = os.path.expanduser('~')
     if home and len(home) > 3:
-        text = re.sub(re.escape(home), '~', text)
+        text = re.sub(re.escape(home), '~', text, flags=re.I)
+    text = _OTHER_HOME.sub('/Users/someone', text)
     for node in {platform.node(), platform.node().split('.')[0], _computer_name()}:
         if node and len(node) > 2:
             # Lookarounds, not \b: "Chris MacBook Pro (2)" ends in punctuation.
@@ -135,7 +153,7 @@ class OpenAIStyleClient:
         local = re.match(r'^https?://(127\.0\.0\.1|localhost|\[::1\])(:|/|$)', base)
         # A system proxy must not catch requests meant for this Mac.
         self._open = urllib.request.build_opener(urllib.request.ProxyHandler({}) if local else
-                                                 urllib.request.ProxyHandler()).open
+                                                 urllib.request.ProxyHandler(), netutil.SafeRedirect).open
 
     @property
     def label(self):

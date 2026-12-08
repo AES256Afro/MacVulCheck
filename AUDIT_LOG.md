@@ -140,6 +140,8 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 5 | bugs | 2 | 7 | 7 | 0 | no |
 | 5 | security | 2 | 4 | 4 | 0 | no |
 | 5 | code quality | 2 | 8 | 8 | 0 | no |
+| 5 | bugs | 3 | 5 | 5 | 0 | no |
+| 5 | security | 3 | 5 | 5 | 0 | no |
 
 ### Stage 1 details
 
@@ -622,6 +624,14 @@ Code quality #2 (independent review of the Stage 5 code; demo report, JSON and f
 - `netutil` read and wrapped a cut-short answer the same way in two places: one `_read` helper.
 - `HttpError` listed next to `OSError` it now subclasses; a leftover `or ''` in `ai.redact`.
 - Tests: a note assertion repeated in weaker form, and a separate `test_redact` for the home folder and host name, folded into `test_redact_removes_credentials`.
+
+Bugs #3, security #3 (independent reviews of the whole repo with the sweep 2 changes first; every finding reproduced by the reviewer and checked here by a test that fails on the old code; demo HTML and fix plan unchanged, JSON gains only `update_hint` on plan entries)
+- Run buttons ran the commands stored in the report JSON. The window shows the newest report from disk at start, so anything able to write the reports folder could put `; curl ... | sh` after a `sudo defaults write`, and the confirm dialog cut each line at 67 characters, hiding the tail. Commands now run only from a check made in the open window (a report read back from disk says to press Run check first), the dialog shows every command in full, and Homebrew commands are rebuilt from the checked formula and cask names (`fix_matrix.run_command`) instead of taken from the entry (security). Tests in `test_plan_entries` and the window test.
+- The fix plan's "Open" site came from any step, and steps include the app's own name: an app called "Zoom from evil-site.example/login" made the button open that site. The site now comes only from the product map's update text, kept on the plan entry as `update_hint` (security). In `test_plan_entries`.
+- Redirects: urllib copies every header onto a redirected request, so a 302 to another host received the VirusTotal `x-apikey` (and the model client's Authorization), and https could fall back to http. `netutil.SafeRedirect`, used by netutil and the model client, refuses https to http and drops key and cookie headers when the host changes (security). Test `test_redirects_keep_keys_home`, two local servers.
+- `ai.redact` gaps: a quoted value cut off by the 300-character limit, `curl --user`, `sshpass -p`, `redis-cli -a`, `aws_secret_access_key VALUE`, Slack, GitLab and Google keys, private key blocks, signed-URL signatures, other accounts' `/Users/name` folders and the home folder in another letter case. Added; the keyword pattern's unbounded `\w*` (18 s on 100,000 characters, unreachable behind the 300-character cut) is now `\w{0,40}`. It also masked ordinary text: `Tokenizer::parseError`, "password reset token: validation", "tokend: started". After a colon only a quoted value or one holding a digit is masked now. Over 60,000 real CVE descriptions 22 change, and those are header and password examples quoted in the CVE text. The privacy text and README now say "common password and key forms" and that others may get through (bugs, security). In `test_redact_removes_credentials`.
+- OSV events were read in listed order; OSV evaluates them in version order, so `[fixed 2.0, introduced 1.0]` made everything from 1.0 up affected and dropped "update to". Events are sorted, a `limit` event ends a range, and an entry that lists only `versions` counts those versions (bugs). In `test_packages_update_clears_every_range`.
+- A report file holding `null` (or with no `meta` object) stopped the window at start with a TypeError. `gui.latest_report` skips it (bugs). Test `test_window_skips_report_without_meta`.
 
 ## Stage 4: midpoint review
 

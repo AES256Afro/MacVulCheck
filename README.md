@@ -130,7 +130,7 @@ Providers:
 What leaves the Mac:
 
 - With a local model, nothing.
-- With a hosted API, only the program's name, version and publisher and the candidate CVE names (mapping), or the row's facts (Explain). Your home folder path becomes `~` and the Mac's name becomes "this Mac" before sending.
+- With a hosted API, only the program's name, version and publisher and the candidate CVE names (mapping), or the row's facts (Explain). Before sending, your home folder path becomes `~`, other accounts' folders become `/Users/someone`, the Mac's name becomes "this Mac", and common password and key forms (Authorization and Cookie headers, `password=`, `--token`, `user:pass@` in URLs, `curl -u`, `mysql -p`, keys such as `sk-`, `ghp_`, `AKIA`, private key blocks) become `[removed]`. A secret in another form can still get through.
 - The inventory, the reports and file contents are never sent.
 
 A pasted key is stored only when "Remember" is ticked. It goes in your login keychain (service "MacVulCheck", one item per provider); `data/ai_settings.json` holds only a reference to it.
@@ -195,7 +195,7 @@ Apple patches the current macOS and the two releases before it. A Mac on an olde
 python3 -m unittest discover -s tests
 ```
 
-140 tests, no network or particular Mac state needed. The model client tests talk to a fake server on 127.0.0.1. The window tests are skipped on a Python without tkinter, and the test that opens the window on the demo data is skipped where no window server is reachable (SSH, a sandbox).
+141 tests, no network or particular Mac state needed. The model client tests talk to a fake server on 127.0.0.1. The window tests are skipped on a Python without tkinter, and the test that opens the window on the demo data is skipped where no window server is reachable (SSH, a sandbox).
 
 ## Layout
 

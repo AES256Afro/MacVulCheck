@@ -149,9 +149,22 @@ def severity(record):
     return _GHSA_SEVERITY.get(rating, 'Unknown')
 
 
+_BOUNDS = ('introduced', 'fixed', 'last_affected', 'limit')
+
+
+def _event_key(event):
+    kind = next(k for k in _BOUNDS if _text(event.get(k)))
+    version = event[kind]
+    # OSV evaluates events in version order, whatever order a record lists them in;
+    # introduced "0" is below everything, and an introduced sorts before a fix at the same version.
+    return (version != '0', functools.cmp_to_key(compare_versions)(version), kind != 'introduced')
+
+
 def affected_ranges(record, package):
     """[introduced, fixed, last_affected] for this package in an OSV record, '' where
-    a bound is missing. GIT ranges are left out: their bounds are commit ids."""
+    a bound is missing; a limit event counts as a fix. A version listed on its own
+    (an entry with no usable range) is a range of that one version. GIT ranges are
+    left out: their bounds are commit ids."""
     out = []
     for affected in _dicts(record.get('affected')):
         pkg = affected.get('package') if isinstance(affected.get('package'), dict) else {}
@@ -160,24 +173,30 @@ def affected_ranges(record, package):
         name = _text(pkg.get('name'))
         if (pypi_name(name) if package['ecosystem'] == 'PyPI' else name) != package['name']:
             continue
+        found = []
         for r in _dicts(affected.get('ranges')):
             if r.get('type') == 'GIT':
                 continue
             current = None
-            for e in _dicts(r.get('events')):
+            events = [e for e in _dicts(r.get('events')) if any(_text(e.get(k)) for k in _BOUNDS)]
+            for e in sorted(events, key=_event_key):
                 if _text(e.get('introduced')):
                     if current:
-                        out.append(current)
+                        found.append(current)
                     current = [e['introduced'], '', '']
-                elif _text(e.get('fixed')) or _text(e.get('last_affected')):
+                else:
                     # A fix listed with no introduced event (seen in real records) covers
                     # everything below it.
                     current = current or ['0', '', '']
-                    current[1], current[2] = _text(e.get('fixed')), _text(e.get('last_affected'))
-                    out.append(current)
+                    current[1] = _text(e.get('fixed')) or _text(e.get('limit'))
+                    current[2] = _text(e.get('last_affected'))
+                    found.append(current)
                     current = None
             if current:
-                out.append(current)
+                found.append(current)
+        if not found and isinstance(affected.get('versions'), list):
+            found = [[v, '', v] for v in affected['versions'] if _text(v)]
+        out += found
     return out
 
 

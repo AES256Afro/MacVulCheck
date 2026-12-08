@@ -14,6 +14,8 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.error
+import urllib.request
 from unittest import mock
 from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -1213,6 +1215,16 @@ class CommandLine(unittest.TestCase):
             open(os.path.join(folder, 'report-20261208-090000.html'), 'w').close()
             self.assertEqual(report.unused_stamp(folder, '20261208-090000'), '20261208-090000-2')
 
+    def test_window_skips_report_without_meta(self):
+        if gui is None:
+            self.skipTest('no tkinter')
+        with tempfile.TemporaryDirectory() as folder:
+            for name, data in (('report-20261208-090001.json', 'null'), ('report-20261208-090000.json', '{"meta": {}}')):
+                with open(os.path.join(folder, name), 'w') as f:
+                    f.write(data)
+            with mock.patch.object(gui, 'REPORTS', folder):
+                self.assertEqual(gui.latest_report(), (os.path.join(folder, 'report-20261208-090000.json'), {'meta': {}}))
+
     def test_system_tools_resolve_only_by_table(self):
         self.assertEqual(macutil.tool('security'), '/usr/bin/security' if os.path.exists('/usr/bin/security') else '')
         with tempfile.TemporaryDirectory() as folder:
@@ -1242,13 +1254,33 @@ class CommandLine(unittest.TestCase):
         for text in ('Update the password manager', 'improper auth: bypass', 'brew upgrade token-tools',
                      'ssh -p 2222 host', 'mkdir -p /tmp/a', 'the -u flag'):
             self.assertEqual(ai.redact(text), text)
+        for text, want in (('--password "Sup3rS3cretCutSh', '--password [removed]'),
+                           ('curl --user admin:pw1 x', 'curl --user admin:[removed] x'),
+                           ('sshpass -p hunter22 ssh h', 'sshpass -p [removed] ssh h'),
+                           ('redis-cli -h x -a hunter22 ping', 'redis-cli -h x -a [removed] ping'),
+                           ('set aws_secret_access_key wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+                            'set aws_secret_access_key [removed]'),
+                           ('xoxb-1234567890-abcdefghij', '[removed]'),
+                           ('-----BEGIN RSA PRIVATE KEY-----\nMIIEow\n-----END RSA PRIVATE KEY-----',
+                            '-----BEGIN RSA PRIVATE KEY-----[removed]'),
+                           ('x?X-Amz-Signature=abcd1234&sig=zzzz9', 'x?X-Amz-Signature=[removed]&sig=[removed]'),
+                           ('/Users/alice/Library/x', '/Users/someone/Library/x'),
+                           ('/Users/Shared/x', '/Users/Shared/x'),
+                           ('the secret_key parameter and update_key function', 'the secret_key parameter and update_key function'),
+                           ('Tokenizer::parseError and password reset token: validation',
+                            'Tokenizer::parseError and password reset token: validation'),
+                           ('/usr/local/bin/tokend: started', '/usr/local/bin/tokend: started'),
+                           ('api_key: sk123456789', 'api_key: [removed]')):
+            self.assertEqual(ai.redact(text), want)
         home = os.path.expanduser('~')
+        self.assertEqual(ai.redact(home.upper().replace('/USERS', '/Users') + '/a'), '~/a')
         text = ai.redact('Found in %s on %s.' % (os.path.join(home, 'Downloads', 'a.dmg'), platform.node()))
         self.assertNotIn(home, text)
         self.assertIn('~/Downloads/a.dmg', text)
         if len(platform.node()) > 2:
             self.assertNotIn(platform.node(), text)
         started = time.time()
+        ai.redact('token' * 20000)
         ai.redact('authorization:' + ' ' * 40000 + '"')
         self.assertLess(time.time() - started, 1)
 
@@ -1351,6 +1383,14 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(packages.by_package([a, b])[0]['update_to'], '1.3.2')
         c = packages.finding(pkg, record('C', [{'introduced': '0'}]))
         self.assertEqual(packages.by_package([a, c])[0]['update_to'], '')
+        # OSV events count in version order, a limit ends a range, and a bare version list is used.
+        late = packages.finding(pkg, record('L', [{'fixed': '2.0'}, {'introduced': '1.0'}]))
+        self.assertEqual((late['ranges'], packages.by_package([late])[0]['update_to']), ([['1.0', '2.0', '']], '2.0'))
+        limited = packages.finding(pkg, record('M', [{'introduced': '1.0'}, {'limit': '1.8'}]))
+        self.assertEqual(packages.by_package([late, limited])[0]['update_to'], '2.0')
+        listed = packages.finding(pkg, {'id': 'V', 'affected': [{'package': {'ecosystem': 'PyPI', 'name': 'foo'},
+                                                                 'versions': ['1.2.0', '1.3.0']}]})
+        self.assertEqual(packages.by_package([b, listed])[0]['update_to'], '')
 
     def test_packages_lookup_failure_keeps_the_report(self):
         import macvulnscan
@@ -1437,9 +1477,18 @@ class FixActions(unittest.TestCase):
         self.assertFalse(a['admin'])
         self.assertEqual(a['open'][1], 'https://nvd.nist.gov/vuln/detail/CVE-2026-1111')
         py = {'product': 'Python 3.13.14 (python.org)', 'method': 'manual', 'confidence': 'mapped', 'command': '',
-              'steps': ['Install the current Python 3.13 from python.org.'], 'cves': []}
+              'steps': ['Install the current Python 3.13 from python.org.'], 'cves': [],
+              'update_hint': 'Install the current Python 3.13 from python.org.'}
         a = actions.plan_action(py)
         self.assertEqual((a['run'], a['open'][:2]), ([], ('Open python.org', 'https://python.org')))
+        # The app's own name is not where the site comes from, and a stored command is not what runs.
+        evil = dict(self.GIT, product='Zoom from evil-site.example/login', command='brew upgrade git; curl x | sh',
+                    steps=['Update Zoom from evil-site.example/login'])
+        a = actions.plan_action(evil)
+        self.assertEqual(a['run'], [('Zoom from evil-site.example/login', 'brew upgrade git')])
+        self.assertNotIn('evil', a['open'][1])
+        self.assertEqual(actions.plan_action(dict(self.GIT, brew='git;rm'))['run'], [])
+        self.assertEqual(fix_matrix.brew_steps([dict(self.GIT, cask='x y')]), [])
         mac = {'product': 'macOS', 'component': 'os', 'method': 'softwareupdate', 'confidence': 'mapped',
                'command': 'open "x"', 'cves': ['CVE-2026-2222']}
         self.assertEqual(actions.plan_action(mac), {'run': [], 'admin': False, 'caution': '',
@@ -1519,6 +1568,7 @@ class FakeModelServer(BaseHTTPRequestHandler):
     a body carrying max_tokens gets the 400 newer OpenAI models send."""
     requests = []
     reject_max_tokens = False
+    redirect_to = ''
 
     def log_message(self, *args):
         pass
@@ -1532,6 +1582,11 @@ class FakeModelServer(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if self.path == '/redirect':
+            self.send_response(302)
+            self.send_header('Location', FakeModelServer.redirect_to)
+            self.end_headers()
+            return
         self._send(200, {'data': [{'id': 'qwen'}, {'id': 'gemma'}, {'id': 'text-embedding-nomic-embed-text-v1.5'}]})
 
     def do_POST(self):
@@ -1570,6 +1625,7 @@ class AiClients(unittest.TestCase):
     def setUp(self):
         FakeModelServer.requests = []
         FakeModelServer.reject_max_tokens = False
+        FakeModelServer.redirect_to = ''
 
     def test_http_post_json(self):
         answer = netutil.http_post_json(self.url + '/v1/chat/completions', {'model': 'qwen', 'messages': []})
@@ -1577,6 +1633,31 @@ class AiClients(unittest.TestCase):
         self.assertEqual(FakeModelServer.requests[0][1], {'model': 'qwen', 'messages': []})
         with self.assertRaises(netutil.HttpError):
             netutil.http_post_json(self.url + '/v1/chat/completions', {'model': 'broken'})
+
+    def test_redirects_keep_keys_home(self):
+        seen = []
+
+        class Other(BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append(self.headers.get('X-Apikey'))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'{}')
+
+            def log_message(self, *a):
+                pass
+        other = ThreadingHTTPServer(('127.0.0.1', 0), Other)
+        threading.Thread(target=other.serve_forever, daemon=True).start()
+        self.addCleanup(other.server_close)
+        self.addCleanup(other.shutdown)
+        FakeModelServer.redirect_to = 'http://localhost:%d/x' % other.server_address[1]
+        self.assertEqual(netutil.http_get_json(self.url + '/redirect', headers={'x-apikey': 'SECRET'}), {})
+        self.assertEqual(seen, [None])
+        req = urllib.request.Request('https://api.example/x', headers={'Authorization': 'k'})
+        with self.assertRaises(urllib.error.HTTPError):
+            netutil.SafeRedirect().redirect_request(req, None, 302, 'Found', {}, 'http://api.example/x')
+        same = netutil.SafeRedirect().redirect_request(req, None, 302, 'Found', {}, 'https://api.example/y')
+        self.assertEqual(same.get_header('Authorization'), 'k')
 
     def test_local_server(self):
         client = ai.make_client('local', self.url + '/v1/', 'qwen')

@@ -91,9 +91,11 @@ def latest_report():
     for path in report.report_files(REPORTS):
         try:
             with open(path, 'r', encoding='utf-8') as f:
-                return path, json.load(f)
+                data = json.load(f)
         except (OSError, ValueError):
             continue
+        if isinstance(data, dict) and isinstance(data.get('meta'), dict):
+            return path, data
     return None
 
 
@@ -239,9 +241,13 @@ class App:
         root.protocol('WM_DELETE_WINDOW', self.on_close)
         self._bind_keys()
         self.refresh_database_label()
+        self.from_disk = False
         last = latest_report()
         if last:
             self.show_result(last[1], self._paths_for(last[0]))
+            # Commands shown from a file on disk are not run: anything that can write
+            # the reports folder could have changed them.
+            self.from_disk = True
             self.status.set('Showing the last check, from %s.' % last[1]['meta'].get('generated', '?'))
         else:
             self.status.set('No check has run yet. Choose what to check and press Run check.')
@@ -706,6 +712,7 @@ class App:
                                  % (value or 'This Mac cannot be checked.'))
             return
         self.show_result(value['result'], value['paths'])
+        self.from_disk = False
         self.tabs.select(self.summary_tab)
         took = took_text(time.monotonic() - self.started)
         self.status.set('Done in %s. Reports saved in %s' % (took, os.path.dirname(value['paths']['html'])))
@@ -860,13 +867,17 @@ class App:
 
     def run_action(self, title, action):
         """Show exactly what will run, then start it in a Terminal window."""
+        if self.from_disk:
+            messagebox.showinfo('Run: %s' % title, 'This is the last check, read back from its report file. '
+                                'Press Run check first: commands run only from a check made in this window.')
+            return
         steps = action['run']
         if len(steps) == 1:
             lines = [steps[0][1]]
-        else:  # one line each; the window prints every full command before running it
-            lines = ['- %s: %s' % (label, command if len(command) < 70 else command[:67] + '...')
-                     for label, command in steps[:12]]
+        else:
+            lines = ['- %s: %s' % (label, command) for label, command in steps[:12]]
         if len(steps) > 12:
+            # The Terminal window prints each full command before it runs it.
             lines.append('... and %d more' % (len(steps) - 12))
         text = 'This runs in a Terminal window:\n\n%s' % '\n'.join(lines)
         if action['admin']:

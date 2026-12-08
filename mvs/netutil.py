@@ -41,6 +41,27 @@ def ssl_context():
     return _CONTEXT
 
 
+# urllib copies every header onto a redirected request, the API key headers included.
+_PRIVATE_HEADERS = {'authorization', 'proxy-authorization', 'x-apikey', 'x-api-key', 'cookie'}
+
+
+class SafeRedirect(urllib.request.HTTPRedirectHandler):
+    """Follows redirects, but never from https to http, and keeps key headers
+    away from any other host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        old, new = urllib.parse.urlsplit(req.full_url), urllib.parse.urlsplit(newurl)
+        if old.scheme == 'https' and new.scheme != 'https':
+            raise urllib.error.HTTPError(newurl, code, 'refused a redirect from https to %s' % new.scheme,
+                                         headers, fp)
+        newreq = urllib.request.HTTPRedirectHandler.redirect_request(self, req, fp, code, msg, headers, newurl)
+        if newreq is not None and (old.hostname, old.port) != (new.hostname, new.port):
+            for name in list(newreq.headers):
+                if name.lower() in _PRIVATE_HEADERS:
+                    del newreq.headers[name]
+        return newreq
+
+
 def _open(url, params, headers, timeout, data=None):
     if params:
         url = url + '?' + urllib.parse.urlencode(params)
@@ -49,7 +70,8 @@ def _open(url, params, headers, timeout, data=None):
         h.update(headers)
     req = urllib.request.Request(url, data=data, headers=h)
     try:
-        return urllib.request.urlopen(req, timeout=timeout, context=ssl_context())
+        opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=ssl_context()), SafeRedirect)
+        return opener.open(req, timeout=timeout)
     except urllib.error.HTTPError as e:
         # NVD explains a rejected request in a "message" response header.
         raise HttpError(e.code, e.headers.get('message') or e.reason or '') from e

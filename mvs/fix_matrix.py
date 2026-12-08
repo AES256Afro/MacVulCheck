@@ -31,9 +31,24 @@ def is_brew_update(entry):
     return entry.get('method') == 'brew' and entry.get('confidence') != 'name'
 
 
+def run_command(entry):
+    """The brew command a Run button may start for this entry, or ''. Rebuilt from
+    the checked names rather than taken from entry['command'], since the window
+    also shows plans read back from report files."""
+    if not is_brew_update(entry):
+        return ''
+    formula, cask = entry.get('brew') or '', entry.get('cask') or ''
+    if not isinstance(formula, str) or not isinstance(cask, str):
+        return ''
+    if (cask and not _BREW_NAME.fullmatch(cask)) or (formula and not _BREW_NAME.fullmatch(formula)) \
+            or not (formula or cask):
+        return ''
+    return brew_command(formula, cask)
+
+
 def brew_steps(plan):
     """(program, brew command) for every plan entry Homebrew updates."""
-    return [(e['product'], e['command']) for e in plan if is_brew_update(e) and e.get('command')]
+    return [(e['product'], run_command(e)) for e in plan if run_command(e)]
 
 
 def combined_command(plan):
@@ -248,6 +263,7 @@ def _fill_method(entry, first):
     hint = first.get('update_hint') or ''
     if hint and entry['method'] != 'appstore':
         steps.append(hint)
+        entry['update_hint'] = hint
     elif entry['method'] == 'manual':
         steps.append('Update %s %s from the vendor\'s site or its built-in updater.'
                      % (entry['product'], goal))
