@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 2
-Current category / sweep: bugs #15
+Current category / sweep: bugs #16
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -78,6 +78,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 2 | bugs | 12 | 3 | 3 | 0 | no |
 | 2 | bugs | 13 | 8 | 8 | 0 | no |
 | 2 | bugs | 14 | 2 | 2 | 0 | no |
+| 2 | bugs | 15 | 0 | 0 | 0 | yes |
 
 ### Stage 1 details
 
@@ -328,8 +329,10 @@ Bugs #13 (vendor and CPE shapes in the real database of 332,798 records, each ch
 Bugs #14 (differential check: the matcher before and after sweep 13 run on all 115,299 vendor entries of the real database with 625,553 probe versions; 7,456 entries changed in 358 groups, 349 groups judged right)
 - "Unaffected wins when ranges overlap" also fired for a wide unaffected range around a narrow affected one (BIND: affected 9.11.3-S1 to 9.16.50-S1 inside unaffected 9.0.0 to 9.20.10): 8 entries. The narrowest matching range now decides, with unaffected winning only between ranges that start at the same place. This also fixes 6 Mattermost-style records that were already wrong before sweep 13.
 - "<12.0.2 FP6, <14.0 FP4" was split per line and lost the fix-pack word, so base 12.0.2 read as fixed. Bounds followed by a word are no longer split.
-- Both in `test_named_version_beats_a_wider_range` and `test_one_fix_per_line`'s neighbour asserts.
+- Both in `test_named_version_beats_a_wider_range`.
 - Left as found: `le: "V1 1.0.0.74"` (one record) reads as 1.1.0.0.74; an unaffected entry whose start equals its end means "below this" for some vendors and "this is the fix" for others (CVE-2026-87900); "5.12, 5.11, 5.10, 5.9 and older" covers only up to 5.9.
+
+Bugs #15: clean. The differential run repeated against the committed matcher: 0 of 625,553 probes differ from the reviewer's verified copy, so the sweep 14 code matches what was checked. Tests, lint and the demo pass; this Mac's snapshot gives the same findings as before sweep 13.
 
 ## Plan and milestones
 
