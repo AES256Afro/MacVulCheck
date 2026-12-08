@@ -4,6 +4,7 @@ import glob
 import json
 import os
 import re
+import stat
 from html import escape as e
 
 from . import fix_matrix, hardening, malware_scan, plural, virus_scan
@@ -581,7 +582,23 @@ def write_html(path, result):
 
 
 def write_json(path, result):
-    with new_file(path, encoding='utf-8') as f:
+    # unused_stamp reserved this name by creating the file; replacing it would free the
+    # name for another run until the new file appears, so write into the reserved one
+    # when it is still the plain single-link file that was made.
+    try:
+        fd = os.open(path, os.O_WRONLY | getattr(os, 'O_NOFOLLOW', 0) | os.O_NONBLOCK)
+    except OSError:
+        fd = None
+    if fd is not None:
+        st = os.fstat(fd)
+        if stat.S_ISREG(st.st_mode) and st.st_nlink == 1 and st.st_size == 0:
+            f = os.fdopen(fd, 'w', encoding='utf-8')
+        else:
+            os.close(fd)
+            fd = None
+    if fd is None:
+        f = new_file(path, encoding='utf-8')
+    with f:
         json.dump(result, f, indent=1, sort_keys=False, default=str)
 
 

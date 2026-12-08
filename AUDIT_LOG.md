@@ -150,6 +150,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 5 | security | 5 | 4 | 4 | 0 | no |
 | 5 | code quality | 5 | 6 | 6 | 0 | no |
 | 5 | security | 6 | 4 | 4 | 0 | no |
+| 5 | bugs | 6 | 4 | 3 | 0 | no (the fourth, a cut gzip answer, was already fixed in code quality #5) |
 
 ### Stage 1 details
 
@@ -686,6 +687,12 @@ Code quality #5, security #6 (independent reviews; each new test fails on the ol
 - `parse_range` and `parse_ranges` now cut the version text the same way, with the reason in one place; the malware comment says quadratic, not cubic; the model "too long" message is built once.
 - Tests: the OutsideInput class is gone; its tests sit in Hostile, Network and Reports, the think-tag checks in AiMisc and the name check in Inventory.
 - The README said file contents never leave the Mac; Explain on a shell profile, cron or hosts finding sends up to 300 characters of the flagged line. It says so now (security).
+
+Bugs #6 (independent review of sweep 5 on a `git archive` copy; each new test fails on the old code; demo outputs and a real snapshot's offline result byte-identical; a full offline check of this Mac gives the same 712 CVE findings and 5 malware leads)
+- Splitting command lines with `splitlines()` hid pipes the old patterns caught: a launch agent script with `curl ... |` on one line and `bash` on the next (a normal shell continuation), and `curl ...\x1e | sh` or U+2028 before the pipe, which the shell keeps inside a word. Lines are now split on newlines only, after joining lines that end in `\`, `|` or `&`.
+- The AppleScript checks needed their parts in order, so `set c to "/tmp/.agent"` before `do shell script c`, or a password prompt built in a variable first, went unflagged. Those parts are now searched anywhere after `osascript`. Both in `test_suspicious_commands`.
+- `unused_stamp` reserves the JSON name by creating the file, but `write_json` deleted and recreated it, so a second run starting in that gap got the same stamp and the first run failed with FileExistsError. `write_json` now writes into the reserved file when it is still the empty single-link regular file that was made, and replaces anything else. In `test_report_folder_odd_files`.
+- A gzip answer cut short: already fixed at HEAD by code quality #5.
 
 ## Stage 4: midpoint review
 
