@@ -32,6 +32,10 @@ SHORT_GROUPS = {'Update with Homebrew': 'Homebrew', 'Update through the App Stor
                 'Update through Software Update': 'Software Update', 'Update by hand': 'By hand',
                 'Matched by name only: check before acting': 'By name only'}
 
+# The left column is as wide as its longest checkbox; a label that wraps to its own
+# width would widen the column instead, so these wrap at a fixed width inside it.
+LEFT_WRAP = 340
+
 SEV_COLORS = {'Critical': '#a8071a', 'High': '#c2410c', 'Medium': '#946200', 'Low': '#3f6212',
               'Info': '#5d6878', 'Unknown': '#5d6878'}
 SEV_RANK = {'Critical': 0, 'High': 1, 'Medium': 2, 'Low': 3, 'Info': 4, 'Unknown': 5}
@@ -308,8 +312,8 @@ class App:
         self.scan_browse.pack(side='left', padx=(4, 0))
         self._scan_changed()
         if not self.has_clamav:
-            ttk.Label(box, text='ClamAV is not installed: brew install clamav, then run freshclam.',
-                      style='Dim.TLabel', wraplength=260, justify='left').pack(anchor='w', pady=(4, 0))
+            ttk.Label(box, text='Needs ClamAV: brew install clamav', style='Dim.TLabel',
+                      wraplength=LEFT_WRAP, justify='left').pack(anchor='w', pady=(4, 0))
 
         box = ttk.LabelFrame(left, text='CVE data', padding=10)
         box.pack(fill='x', pady=(10, 0))
@@ -318,17 +322,15 @@ class App:
         w.pack(anchor='w')
         self.option_widgets.append(w)
         self.db_label = tk.StringVar()
-        ttk.Label(box, textvariable=self.db_label, style='Dim.TLabel', wraplength=260,
+        ttk.Label(box, textvariable=self.db_label, style='Dim.TLabel', wraplength=LEFT_WRAP,
                   justify='left').pack(anchor='w', pady=(4, 0))
 
-        box = ttk.LabelFrame(left, text='VirusTotal (optional)', padding=10)
+        box = ttk.LabelFrame(left, text='VirusTotal API key (optional, sends file hashes only)', padding=10)
         box.pack(fill='x', pady=(10, 0))
         self.vt_key = tk.StringVar(value=os.environ.get('VT_API_KEY', ''))
         w = ttk.Entry(box, textvariable=self.vt_key, show='*', width=30)
         w.pack(fill='x')
         self.option_widgets.append(w)
-        ttk.Label(box, text='API key. Only the hashes of flagged files are sent.',
-                  style='Dim.TLabel', wraplength=260, justify='left').pack(anchor='w', pady=(4, 0))
 
         self.run_button = ttk.Button(run_row, text='Run check  \u2318R', style='Run.TButton', command=self.run_check)
         self.run_button.pack(fill='x', pady=(14, 4))

@@ -13,7 +13,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk
 
-from . import ai, macutil, matcher
+from . import ai, macutil, matcher, plural
 from .cve_fetcher import CveStore
 
 INK = '#1c2330'  # the window's text colour; see gui.INK
@@ -243,7 +243,7 @@ class AiPanel:
             if models and self.model.get() not in models:
                 self.model.set(models[0])
             self.save_settings()
-            self.app.status.set('Found %s.' % ', '.join('%s (%d model(s))' % (n, len(m)) for n, _, m in found))
+            self.app.status.set('Found %s.' % ', '.join('%s (%s)' % (n, plural(len(m), 'model')) for n, _, m in found))
 
         self.run('Looking for LM Studio and Ollama...', lambda _c: ai.find_local_servers(), done,
                  needs_client=False)
@@ -258,7 +258,7 @@ class AiPanel:
             if models and not self.model.get():
                 self.model.set(models[0])
             self.save_settings()
-            self.app.status.set('%d model(s) available.' % len(models))
+            self.app.status.set('%s available.' % plural(len(models), 'model'))
 
         self.run('Asking for the list of models...', lambda c: c.models(), done)
 
@@ -328,7 +328,7 @@ class AiPanel:
     def _show_suggestion(self, s):
         chunks = [('%s %s' % (s['program'], s['version']), 'head'),
                   ('  (%s)\n' % (s['publisher'] or 'no publisher'), None),
-                  ('Asked %s, offering %d CVE name(s) from the database.\n' % (s['model'], s['candidates']), None)]
+                  ('Asked %s, offering %s from the database.\n' % (s['model'], plural(s['candidates'], 'CVE name')), None)]
         if s['names']:
             chunks.append(('CVE names: %s\n' % ', '.join(s['names']), None))
         else:

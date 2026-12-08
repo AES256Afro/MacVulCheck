@@ -1,12 +1,12 @@
 # Audit Log
 
-Current stage: 1
-Current category / sweep: design #10
+Current stage: 2
+Current category / sweep: code quality #1
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
 ## Stage checklist
-- [ ] Stage 1: design and usability
+- [x] Stage 1: design and usability (quality of life retired after 9 sweeps; design, function and usability stopped at the 10-sweep limit)
 - [ ] Stage 2: code, bug and security audit
 - [ ] Stage 3: polish sweeps
 - [ ] Stage 4: midpoint review
@@ -53,6 +53,9 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 1 | quality of life | 9 | 0 | 0 | 0 | yes (retired: 3 clean in a row) |
 | 1 | function | 9 | 1 | 1 | 0 | no |
 | 1 | usability | 9 | 0 | 0 | 0 | yes |
+| 1 | design | 10 | 3 | 3 | 0 | no (limit reached) |
+| 1 | function | 10 | 0 | 0 | 0 | yes (limit reached) |
+| 1 | usability | 10 | 0 | 0 | 0 | yes (limit reached) |
 
 ### Stage 1 details
 
@@ -182,6 +185,15 @@ Function #9
 - Docker.app (Docker Desktop 4.x) had no product map entry, so it was matched by name against Docker Engine records (18.x, 19.x) and every release looked vulnerable to 8 old Engine CVEs. It now maps to `docker:desktop` and `docker:docker_desktop` and is compared by version; on this Mac that gave 5 real Desktop CVEs and dropped the 8 false name matches.
 
 Usability #9: clean.
+
+Design #10 (real report lower sections; window at the minimum size)
+- Malware and virus titles still printed "1 key(s)", "site(s)", "file(s)", and the AI tab "model(s)". All use the plural helper now; no "(s)" is left in user-facing text.
+- The VirusTotal hint under the key box was clipped at the default and minimum window sizes. The hint is now the box title ("VirusTotal API key (optional, sends file hashes only)"), and the ClamAV hint is one line ("Needs ClamAV: brew install clamav"). Labels that wrap to their own width were tried here and dropped: they widened the left column and cut the tab names.
+- README: shortcuts, minimum size, remembered choices, finish notification, greyed-out ClamAV choices, test count; screenshots in `docs/screenshots` regenerated from the demo run.
+
+Function #10: clean (full real check run end to end outside the sandbox; output kept in a temp folder).
+
+Usability #10: clean.
 
 ## Plan and milestones
 

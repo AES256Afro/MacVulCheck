@@ -67,7 +67,7 @@ Four ways to open it:
 
 The window needs a Python with Tk 8.6 or newer: python.org's installer has it; Homebrew's needs `brew install python-tk`. Apple's `/usr/bin/python3` ships an old Tk that draws blank windows.
 
-The left side picks what to check: the four parts, whether to run a ClamAV scan (none, quick, full or one folder), whether to download CVE updates first, and an optional VirusTotal key. "Run check" scans this Mac; "Try it on sample data" runs the demo into `reports/sample`.
+The left side picks what to check: the four parts, whether to run a ClamAV scan (none, quick, full or one folder; greyed out until ClamAV is installed), whether to download CVE updates first, and an optional VirusTotal key. "Run check" scans this Mac; "Try it on sample data" runs the demo into `reports/sample`. These choices, except the VirusTotal key, are kept in `window_settings.json` in the data folder for the next start. When a check ends the status bar says how long it took, and a notification appears if another app is in front.
 
 The right side has five tabs:
 
@@ -78,6 +78,8 @@ The right side has five tabs:
 - AI help: optional model help, below.
 
 On start the window shows the last report. It writes the same four files as the command line.
+
+Shortcuts: Command-R runs the check, Command-O opens the HTML report, Command-1 to Command-5 pick a tab. Double-click a Fix plan row to copy its command, or an Other findings row to open its settings pane. The window needs at least 1060 by 760 points.
 
 ### The update commands
 
@@ -189,7 +191,7 @@ Apple patches the current macOS and the two releases before it. A Mac on an olde
 python3 -m unittest discover -s tests
 ```
 
-70 tests, no network or particular Mac state needed. The model client tests talk to a fake server on 127.0.0.1. The window tests are skipped on a Python without tkinter.
+81 tests, no network or particular Mac state needed. The model client tests talk to a fake server on 127.0.0.1. The window tests are skipped on a Python without tkinter.
 
 ## Layout
 

@@ -15,7 +15,7 @@ import subprocess
 import time
 from datetime import datetime
 
-from . import macutil
+from . import macutil, plural
 
 XPROTECT_BUNDLE = '/Library/Apple/System/Library/CoreServices/XProtect.bundle'
 XPROTECT_APP = '/Library/Apple/System/Library/CoreServices/XProtect.app'
@@ -232,7 +232,7 @@ def run_clam_scan(kind='quick', path='', timeout=3600):
     result['ok'] = p.returncode in (0, 1)
     err = p.stderr.decode('utf-8', 'replace')
     if result['ok']:
-        result['message'] = '%d infected file(s).' % len(result['hits'])
+        result['message'] = '%s.' % plural(len(result['hits']), 'infected file')
     elif 'database' in err.lower():
         result['message'] = 'ClamAV has no virus definitions yet. Run "freshclam" once, then scan again.'
     else:
