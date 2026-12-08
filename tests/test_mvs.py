@@ -414,6 +414,11 @@ class Matching(unittest.TestCase):
                 aff_cve('CVE-NEW', 'Microsoft', 'Edge', [], published='2999-01-01', default='affected')]
         r = match(cves, inv(app('Microsoft Edge', '158.0.1.1')))
         self.assertEqual(ids(r), ['CVE-NEW'])
+        # Fixed lines are version data: an old record with them still counts.
+        fixed = [{'v': '130.0', 'lt': '131.0', 'status': 'unaffected'},
+                 {'v': '140.0', 'lt': '*', 'status': 'unaffected'}]
+        cves = [aff_cve('CVE-OLD', 'Microsoft', 'Edge', fixed, published='2023-05-12', default='affected')]
+        self.assertEqual(ids(match(cves, inv(app('Microsoft Edge', '120.0.1.1')))), ['CVE-OLD'])
 
     def test_numbers_in_a_hand_written_inventory(self):
         r = match([], {'software': [{'name': 'VLC', 'version': 3.0, 'source': 'app'}, 'junk'],
@@ -626,7 +631,7 @@ class Malware(unittest.TestCase):
         self.assertEqual(malware_scan.launch_program({'Program': '/opt/a'}), ('/opt/a', '/opt/a'))
         self.assertEqual(malware_scan.interpreted_target('/usr/bin/python3 -u /tmp/a.py'), '/tmp/a.py')
         self.assertEqual(malware_scan.interpreted_target('/opt/tool --flag'), '')
-        self.assertEqual(malware_scan.interpreted_target(['/bin/bash', '/tmp/my dir/x.sh']), '/tmp/my dir/x.sh')
+        self.assertEqual(malware_scan.interpreted_target(['/bin/sh', '-c', '/x/agent --daemon']), '/x/agent')
 
     def test_script_path_with_a_space_is_checked(self):
         d = tempfile.mkdtemp(dir=os.environ.get('TMPDIR'))

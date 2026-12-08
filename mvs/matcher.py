@@ -896,8 +896,8 @@ class Matcher:
                     target['version'], detail['fixed'].replace('after ', '')):
                 continue
             detail = dict(detail, open=False, basis='vendor',
-                          unbounded=not detail['fixed'] and detail['range'] in (
-                              'all versions', 'all versions not listed as fixed'))
+                          unbounded=not detail['fixed'] and (
+                              detail['range'] == 'all versions' or not entry.get('versions')))
             if best is None or (detail['fix_exact'] and not best['fix_exact']):
                 best = detail
         return best

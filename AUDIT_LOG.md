@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 2
-Current category / sweep: bugs #9
+Current category / sweep: bugs #10
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -72,6 +72,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 2 | bugs | 6 | 6 | 6 | 0 | no |
 | 2 | bugs | 7 | 7 | 7 | 0 | no |
 | 2 | bugs | 8 | 6 | 6 | 0 | no |
+| 2 | bugs | 9 | 2 | 2 | 0 | no |
 
 ### Stage 1 details
 
@@ -283,6 +284,10 @@ Bugs #8 (independent review of versioncmp, macutil, netutil, actions, ai, gui, g
 - The window's database line opened `file:PATH?mode=ro` without escaping, so a `#` or `?` in the folder name made SQLite open a shorter path, leave an empty file there and report "Not downloaded yet". Now escaped with `pathname2url`. Test `test_database_status_with_a_hash_in_the_path`.
 - `2.0.0-beta` sorted above `2.0-beta`: padding zeros were ignored only at the end. They are now skipped before a suffix too.
 - A run of over 4300 digits in a version (damaged Info.plist) raised `ValueError` from `int()`. Numbers now compare as (length, digits). Both in `test_compare`.
+
+Bugs #9 (regression review of every code change in Stage 2; version ordering checked for antisymmetry and transitivity over about 3 million triples, no faults)
+- Sweep 6 made "all versions not listed as fixed" unbounded, but `affected_status` gives that text both for an entry with no versions and for one whose fixed lines the installed version misses. Old records with real fixed lines aged out as unversioned. Only an entry with no versions is unbounded now. Added to `test_vendor_record_without_versions_ages_out`.
+- Sweep 7 passed the argument list to `interpreted_target`, so `sh -c "/x/agent --daemon"` gave the whole command string as the path, which does not exist, and the agent was skipped. A command string is split again when it is not an existing path. Added to `test_launch_helpers`.
 
 ## Plan and milestones
 
