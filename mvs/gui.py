@@ -131,8 +131,10 @@ def findings_rows(result):
     for h in result.get('hardening') or []:
         if h['status'] in ('fail', 'warn'):
             how = list(h.get('steps') or [])
-            if h.get('commands'):
-                how.append('Terminal: %s' % h['commands'][0])
+            # A command that only opens System Settings is what the Open button does.
+            shell = [c for c in h.get('commands') or [] if not c.startswith('open "')]
+            if shell:
+                how.append('Terminal: %s' % shell[0])
             if h.get('caution'):
                 how.append('Note: %s' % h['caution'])
             label = h['severity'] if h['status'] == 'fail' else 'Low'
@@ -140,6 +142,13 @@ def findings_rows(result):
                          h.get('why') or '', '\n'.join(how), actions.setting_action(h)))
     rows.sort(key=lambda r: SEV_RANK.get(r[0], 9))
     return rows
+
+
+def wrapping_label(parent, text='', textvariable=None, style='Dim.TLabel'):
+    """A label that wraps to its current width; a fixed wraplength clips or overflows."""
+    label = ttk.Label(parent, text=text, textvariable=textvariable, style=style, justify='left')
+    label.bind('<Configure>', lambda e: label.configure(wraplength=max(e.width - 4, 120)))
+    return label
 
 
 def open_path(path):
@@ -155,6 +164,8 @@ def open_in_editor(path):
 
 
 class App:
+    wrapping_label = staticmethod(wrapping_label)  # for the AI tab, which cannot import this module
+
     def __init__(self, root):
         self.root = root
         self.events = queue.Queue()
@@ -164,7 +175,8 @@ class App:
         self.all_command = ''
         root.title('MacVulCheck %s' % __version__)
         root.geometry('1180x780')
-        root.minsize(960, 620)
+        # Below this the left column's Run button or the tab names do not fit.
+        root.minsize(1060, 760)
         # A '*Font' option would override every ttk style's own font.
         for name in ('TkDefaultFont', 'TkTextFont', 'TkMenuFont', 'TkHeadingFont'):
             tkfont.nametofont(name).configure(family=FONT[0], size=FONT[1])
@@ -203,6 +215,9 @@ class App:
         ttk.Label(top, text='   %s' % platform.node().split('.')[0],
                   style='Dim.TLabel').pack(side='left', pady=(6, 0))
 
+        # The status bar is packed before the body so a short window never pushes it out.
+        bottom = ttk.Frame(self.root, padding=(16, 0, 16, 10))
+        bottom.pack(side='bottom', fill='x')
         body = ttk.Frame(self.root, padding=(16, 8, 16, 12))
         body.pack(fill='both', expand=True)
         body.columnconfigure(1, weight=1)
@@ -216,8 +231,6 @@ class App:
         self._build_log()
         self.ai = AiPanel(self, DATA, FONT)
 
-        bottom = ttk.Frame(self.root, padding=(16, 0, 16, 10))
-        bottom.pack(fill='x')
         self.progress = ttk.Progressbar(bottom, mode='determinate', length=220)
         self.progress.pack(side='left')
         self.status = tk.StringVar()
@@ -227,6 +240,9 @@ class App:
         left = ttk.Frame(parent, width=300)
         left.grid(row=0, column=0, sticky='ns')
         self.option_widgets = []
+        # Packed first from the bottom, so a short window clips the options, never the Run button.
+        run_row = ttk.Frame(left)
+        run_row.pack(side='bottom', fill='x')
 
         box = ttk.LabelFrame(left, text='Check', padding=10)
         box.pack(fill='x')
@@ -281,9 +297,9 @@ class App:
         ttk.Label(box, text='API key. Only the hashes of flagged files are sent.',
                   style='Dim.TLabel', wraplength=260, justify='left').pack(anchor='w', pady=(4, 0))
 
-        self.run_button = ttk.Button(left, text='Run check  \u2318R', style='Run.TButton', command=self.run_check)
+        self.run_button = ttk.Button(run_row, text='Run check  \u2318R', style='Run.TButton', command=self.run_check)
         self.run_button.pack(fill='x', pady=(14, 4))
-        self.demo_button = ttk.Button(left, text='Try it on sample data', command=self.run_demo)
+        self.demo_button = ttk.Button(run_row, text='Try it on sample data', command=self.run_demo)
         self.demo_button.pack(fill='x')
 
     def choices(self):
@@ -379,8 +395,8 @@ class App:
     def _build_plan(self):
         tab = ttk.Frame(self.tabs, padding=12)
         self.tabs.add(tab, text='Fix plan')
-        ttk.Label(tab, text='One update usually closes many CVEs. Select a program to see how to update it.',
-                  style='Dim.TLabel').pack(anchor='w', pady=(0, 6))
+        wrapping_label(tab, 'One update usually closes many CVEs. Select a program to see how to update it.'
+                       ).pack(anchor='w', fill='x', pady=(0, 6))
         # Fixed columns sum to 370 so all six fit the narrowest window (960 wide).
         self.plan_tree = self._tree(tab, [('product', 'Program', 180, True), ('installed', 'Installed', 90, False),
                                           ('target', 'Update to', 110, False), ('cves', 'CVEs', 50, False),
@@ -456,13 +472,18 @@ class App:
     def _build_findings(self):
         tab = ttk.Frame(self.tabs, padding=12)
         self.tabs.add(tab, text='Other findings')
-        ttk.Label(tab, text='Antivirus detections, malware leads and settings worth changing. '
-                            'Select a row to see what to do.', style='Dim.TLabel').pack(anchor='w', pady=(0, 6))
+        wrapping_label(tab, 'Antivirus detections, malware leads and settings worth changing. '
+                            'Select a row to see what to do.').pack(anchor='w', fill='x', pady=(0, 6))
         self.find_tree = self._tree(tab, [('sev', 'Severity', 90, False), ('area', 'Area', 120, False),
                                           ('finding', 'Finding', 600, True)])
-        self.find_detail = tk.Text(tab, width=1, height=7, wrap='word', relief='flat', padx=8, pady=6, font=FONT,
+        holder = ttk.Frame(tab)
+        holder.pack(fill='x', pady=(8, 0))
+        self.find_detail = tk.Text(holder, width=1, height=7, wrap='word', relief='flat', padx=8, pady=6, font=FONT,
                                    background='#f6f7f9', foreground=INK, borderwidth=0)
-        self.find_detail.pack(fill='x', pady=(8, 0))
+        self.find_detail.pack(side='left', fill='x', expand=True)
+        find_scroll = ttk.Scrollbar(holder, command=self.find_detail.yview)
+        self.find_detail.configure(yscrollcommand=find_scroll.set)
+        find_scroll.pack(side='left', fill='y')
         self.find_detail.tag_configure('head', font=(UI_FONT, 13, 'bold'))
         self.find_detail.configure(state='disabled')
         row = ttk.Frame(tab)

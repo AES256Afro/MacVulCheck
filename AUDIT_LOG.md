@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 1
-Current category / sweep: design #3
+Current category / sweep: design #4
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -25,6 +25,10 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 1 | quality of life | 2 | 1 | 1 | 0 | no |
 | 1 | function | 2 | 2 | 2 | 0 | no |
 | 1 | usability | 2 | 1 | 1 | 0 | no |
+| 1 | design | 3 | 3 | 3 | 0 | no |
+| 1 | quality of life | 3 | 0 | 0 | 0 | yes |
+| 1 | function | 3 | 2 | 2 | 0 | no |
+| 1 | usability | 3 | 2 | 2 | 0 | no |
 
 ### Stage 1 details
 
@@ -65,6 +69,21 @@ Function #2
 
 Usability #2
 - The settings table in the report headed its severity column "Weight". Renamed to "Severity".
+
+Design #3 (every tab captured with synthetic virus, malware and settings findings, at 1180x780 and at the minimum size)
+- Several labels had a fixed `wraplength` (640 or none), so text ran off the tab or was clipped on narrow windows: the AI help intro and privacy lines, the Fix plan and Other findings intros. A `wrapping_label` helper wraps to the label's current width.
+- At the minimum height the status bar under the tabs was pushed out of the window. It is packed before the body now.
+- On the AI help tab the Suggest/Save buttons were squashed to blank bars and the answer box vanished when the window was short. Buttons and answer box are packed from the bottom first; the program list shrinks instead. Column widths reduced so all four columns show.
+
+Quality of life #3: clean.
+
+Function #3
+- The Other findings detail box clipped long text with no scrollbar (the command line was cut to "Terminal: open"). Added a scrollbar.
+- For settings whose only command opens a System Settings pane, the detail showed it as a Terminal command although the Open button does the same. Only real shell commands are listed now.
+
+Usability #3
+- At the old minimum size (960x620) the Run check button and the sample-data button were below the window edge, and the tab names were cut. The buttons are packed from the bottom of the left column so they always show; the minimum size is 1060x760 (checked on screen).
+- The AI provider labels were too long for one row. Shortened to "Local (LM Studio, Ollama)", "OpenAI-style API", "Claude API"; the privacy line below names what each sends.
 
 ## Plan and milestones
 

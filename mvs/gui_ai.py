@@ -18,9 +18,9 @@ from .cve_fetcher import CveStore
 
 INK = '#1c2330'  # the window's text colour; see gui.INK
 
-PROVIDER_LABELS = (('local', 'Local model (LM Studio, Ollama)'),
-                   ('openai', 'OpenAI-style API (OpenAI, OpenRouter, Groq, ...)'),
-                   ('anthropic', 'Claude API (Anthropic)'))
+PROVIDER_LABELS = (('local', 'Local (LM Studio, Ollama)'),
+                   ('openai', 'OpenAI-style API'),
+                   ('anthropic', 'Claude API'))
 DEFAULT_URLS = {'local': ai.LOCAL_SERVERS[0][1], 'openai': 'https://api.openai.com', 'anthropic': ''}
 PRIVACY = {
     'local': 'Requests go only to the address above. With LM Studio or Ollama on this Mac nothing leaves it.',
@@ -51,11 +51,10 @@ class AiPanel:
     def _build(self, tabs):
         tab = ttk.Frame(tabs, padding=12)
         tabs.add(tab, text='AI help')
-        ttk.Label(tab, text='Optional. A model can map programs this tool does not know to the names their CVEs '
-                            'are filed under, and explain findings in plain words. Each suggestion is checked '
-                            'against the CVE database, and nothing is saved until you press Save.',
-                  style='Dim.TLabel', wraplength=640,
-                  justify='left').pack(anchor='w')
+        self.app.wrapping_label(tab, 'Optional. A model can map programs this tool does not know to the names '
+                                     'their CVEs are filed under, and explain findings in plain words. Each '
+                                     'suggestion is checked against the CVE database, and nothing is saved until '
+                                     'you press Save.').pack(anchor='w', fill='x')
 
         box = ttk.LabelFrame(tab, text='Model', padding=(10, 6))
         box.pack(fill='x', pady=(8, 0))
@@ -91,27 +90,28 @@ class AiPanel:
         ttk.Button(buttons, text='Load models', command=self.load_models).pack(side='left')
         ttk.Button(buttons, text='Test', command=self.test).pack(side='left', padx=(6, 0))
         self.privacy = tk.StringVar()
-        ttk.Label(box, textvariable=self.privacy, style='Dim.TLabel', wraplength=640,
-                  justify='left').pack(anchor='w', pady=(6, 0))
+        self.app.wrapping_label(box, textvariable=self.privacy).pack(anchor='w', fill='x', pady=(6, 0))
 
+        # The answer box and buttons are packed from the bottom before the list,
+        # so a short window shrinks the list instead of squashing them.
+        self.out = tk.Text(tab, width=1, height=4, wrap='word', relief='flat', padx=8, pady=6, font=self.font,
+                           background='#f6f7f9', foreground=INK, borderwidth=0)
+        self.out.pack(side='bottom', fill='x', pady=(8, 0))
+        row = ttk.Frame(tab)
+        row.pack(side='bottom', fill='x', pady=(6, 0))
         ttk.Label(tab, text='Programs the product map does not know',
                   style='CardTitle.TLabel').pack(anchor='w', pady=(10, 2))
-        self.tree = self.app._tree(tab, [('program', 'Program', 330, True), ('version', 'Version', 110, False),
-                                         ('publisher', 'Publisher', 220, False),
-                                         ('records', 'CVE records by name', 150, False)], height=6)
+        self.tree = self.app._tree(tab, [('program', 'Program', 220, True), ('version', 'Version', 90, False),
+                                         ('publisher', 'Publisher', 160, False),
+                                         ('records', 'CVE records by name', 130, False)], height=6)
         self.tree.tag_configure('saved', foreground='#3f6212')
         self.tree.tag_configure('named', foreground='#946200')
         self.tree.bind('<<TreeviewSelect>>', lambda e: self.save_button.configure(state='disabled'))
-        row = ttk.Frame(tab)
-        row.pack(fill='x', pady=(6, 0))
         self.suggest_button = ttk.Button(row, text='Suggest mapping', command=self.suggest)
         self.suggest_button.pack(side='left')
         self.save_button = ttk.Button(row, text='Save mapping', state='disabled', command=self.save)
         self.save_button.pack(side='left', padx=8)
         ttk.Button(row, text='Open saved mappings', command=self.open_saved).pack(side='left')
-        self.out = tk.Text(tab, width=1, height=7, wrap='word', relief='flat', padx=8, pady=6, font=self.font,
-                           background='#f6f7f9', foreground=INK, borderwidth=0)
-        self.out.pack(fill='x', pady=(8, 0))
         self.out.tag_configure('head', font=(self.font[0], self.font[1], 'bold'))
         self._write([('Select a program, then press Suggest mapping. Orange rows already match CVE '
                       'records by name only; green rows have a saved mapping.', None)])
