@@ -3,7 +3,7 @@ import csv
 import json
 from html import escape as e
 
-from . import fix_matrix
+from . import fix_matrix, plural
 
 SEVERITIES = ('Critical', 'High', 'Medium', 'Low', 'Unknown')
 
@@ -108,9 +108,9 @@ def first_steps(result, limit=8):
         if p['confidence'] == 'name' or len(steps) >= limit - 2:
             continue
         if p['kev_count'] or p['worst_severity'] in ('Critical', 'High'):
-            what = 'Update %s%s: closes %d CVE(s)%s' % (
+            what = 'Update %s%s: closes %s%s' % (
                 p['product'], ' to ' + p['target_version'] if p['target_version'] else '',
-                p['cve_count'], ', %d exploited in real attacks' % p['kev_count'] if p['kev_count'] else '')
+                plural(p['cve_count'], 'CVE'), ', %d exploited in real attacks' % p['kev_count'] if p['kev_count'] else '')
             # A brew command can be pasted; the others only open an updater, so say it in words.
             how = p['command'] if p.get('method') == 'brew' else (p['steps'] or [p['command']])[0]
             steps.append((p['worst_severity'], what, how))
@@ -128,35 +128,35 @@ def _summary(result):
     if vuln is not None:
         c = count_by_severity(vuln['findings'])
         kev = sum(1 for f in vuln['findings'] if f.get('kev'))
-        out.append('<div class="card"><b class="big">%d</b>open CVEs in %d product(s)<br>'
+        out.append('<div class="card"><b class="big">%d</b>open CVEs in %s<br>'
                    '<span class="Critical">%d critical</span>, <span class="High">%d high</span>, '
                    '<span class="Medium">%d medium</span>, <span class="Low">%d low</span>%s</div>'
-                   % (len(vuln['findings']), len([p for p in vuln['plan'] if p['confidence'] != 'name']),
+                   % (len(vuln['findings']), plural(len([p for p in vuln['plan'] if p['confidence'] != 'name']), 'product'),
                       c['Critical'], c['High'], c['Medium'], c['Low'],
                       '<br><span class="kev">%d exploited in real attacks</span>' % kev if kev else ''))
     virus = result.get('virus')
     if virus is not None:
         xp = virus.get('xprotect') or {}
         active = bool(xp.get('available')) and virus.get('gatekeeper') is not False
-        out.append('<div class="card"><b class="big %s">%s</b>XProtect%s<br>%d detection(s) on record, '
+        out.append('<div class="card"><b class="big %s">%s</b>XProtect%s<br>%s on record, '
                    '%d unresolved</div>' % ('pass' if active else 'fail', 'On' if active else 'Check',
                                             ', definitions %s' % e(xp['version']) if xp.get('version') else '',
-                                            len(virus.get('detections') or []),
+                                            plural(len(virus.get('detections') or []), 'detection'),
                                             len(virus.get('findings') or [])))
     malware = result.get('malware')
     if malware is not None:
         real = [f for f in malware['findings'] if f['severity'] != 'Info']
         c = count_by_severity(real)
-        out.append('<div class="card"><b class="big">%d</b>malware lead(s) to review<br>'
+        out.append('<div class="card"><b class="big">%d</b>malware %s to review<br>'
                    '<span class="Critical">%d critical</span>, <span class="High">%d high</span>, '
                    '<span class="Medium">%d medium</span>, <span class="Low">%d low</span></div>'
-                   % (len(real), c['Critical'], c['High'], c['Medium'], c['Low']))
+                   % (len(real), 'lead' if len(real) == 1 else 'leads', c['Critical'], c['High'], c['Medium'], c['Low']))
     hard = result.get('hardening')
     if hard is not None:
         fail = sum(1 for h in hard if h['status'] == 'fail')
         warn = sum(1 for h in hard if h['status'] == 'warn')
-        out.append('<div class="card"><b class="big">%d</b>setting(s) to fix<br>%d more recommended, '
-                   '%d already fine</div>' % (fail, warn, sum(1 for h in hard if h['status'] == 'pass')))
+        out.append('<div class="card"><b class="big">%d</b>%s to fix<br>%d more recommended, '
+                   '%d already fine</div>' % (fail, 'setting' if fail == 1 else 'settings', warn, sum(1 for h in hard if h['status'] == 'pass')))
     out.append('</div>')
     steps = first_steps(result)
     if steps:
@@ -197,9 +197,9 @@ def _commands(plan):
         count = len(fix_matrix.brew_steps(plan))
         rest = [p['product'] for p in plan if p.get('method') != 'brew']
         out.append('<h3>Update everything Homebrew can, in one command</h3><div class="box all">%s'
-                   '<p class="dim">Updates %d program(s). Paste it into Terminal. Casks of apps that are '
+                   '<p class="dim">Updates %s. Paste it into Terminal. Casks of apps that are '
                    'open may ask you to quit them first.%s</p></div>' % (
-                       _cmd(combined), count,
+                       _cmd(combined), plural(count, 'program'),
                        ' Not covered, update another way: %s.' % e(', '.join(rest)) if rest else ''))
     return ''.join(out)
 
@@ -282,8 +282,8 @@ def _virus(virus):
         out.append('<div class="box"><p>XProtect status could not be read.</p></div>')
     h = virus.get('history') or {}
     if h.get('available'):
-        out.append('<p>XProtect Remediator: %d scan result(s) from %d plug-in(s) in the last %d days, '
-                   'last at %s.</p>' % (h.get('scans', 0), h.get('plugins', 0), h.get('days', 30),
+        out.append('<p>XProtect Remediator: %s from %s in the last %d days, '
+                   'last at %s.</p>' % (plural(h.get('scans', 0), 'scan result'), plural(h.get('plugins', 0), 'plug-in'), h.get('days', 30),
                                         e(h.get('last_scan') or 'unknown')))
     else:
         out.append('<p class="dim">XProtect Remediator history could not be read from the unified log%s.</p>'

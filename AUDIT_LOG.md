@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 1
-Current category / sweep: design #5
+Current category / sweep: design #6
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -33,6 +33,10 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 1 | quality of life | 4 | 0 | 0 | 0 | yes |
 | 1 | function | 4 | 0 | 0 | 0 | yes |
 | 1 | usability | 4 | 1 | 1 | 0 | no |
+| 1 | design | 5 | 3 | 3 | 0 | no |
+| 1 | quality of life | 5 | 1 | 1 | 0 | no |
+| 1 | function | 5 | 1 | 1 | 0 | no |
+| 1 | usability | 5 | 1 | 1 | 0 | no |
 
 ### Stage 1 details
 
@@ -99,6 +103,20 @@ Function #4: clean (CLI error paths, Run fix with several commands, Explain whil
 
 Usability #4
 - The first run downloads about 250 MB and printed only "feed 2024: downloading 32.0 MB" per feed, then nothing until it finished; the window's status bar sat on that line. Feeds over 5 MB now log 25/50/75/100 %. Test `test_sync_downloads_each_feed_once` drives a whole sync against fake downloads (the sync path had no test) and checks the six-hour skip.
+
+Design #5 (report in light mode with headless Chrome; window at 1060x760)
+- Counts read "11 product(s)", "1 detection(s)", "CVE(s)" in the report cards, the window cards, the Homebrew note and the command-line output. A `plural()` helper in `mvs/__init__.py` writes "1 detection", "11 products". Test `test_plural`.
+- At the minimum size the first card's title was cut to "Vulnerabilitie". Renamed to "Software", which matches the other one-word titles.
+- The Settings card broke "recommended" across two lines at the minimum size. It now reads "to fix / 7 suggested, 8 fine".
+
+Quality of life #5
+- A full check runs for minutes and people switch to other apps, but nothing said when it ended. The status bar now gives the time taken ("Done in 3 min 12 s"), and a macOS notification appears if the window is not in front (tracked with Tk's Activate/Deactivate events, since the focus calls still name a widget when another app is in front). Test `test_took_text`.
+
+Function #5
+- Open report, Command-O and Read the fix script did nothing at all when there was no report yet or the file had been moved. The status bar now says which.
+
+Usability #5
+- With ClamAV missing, Quick, Full and One folder could still be picked and only produced "not installed" at the end. They are greyed out and the choice falls back to No scan; the install hint stays below.
 
 ## Plan and milestones
 

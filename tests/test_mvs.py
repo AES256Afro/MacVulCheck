@@ -18,7 +18,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from mvs import actions, ai, cve_fetcher, fix_matrix, hardening, malware_scan, matcher, report, virus_scan  # noqa: E402
+from mvs import (actions, ai, cve_fetcher, fix_matrix, hardening, malware_scan, matcher, plural,  # noqa: E402
+                 report, virus_scan)
 from mvs.cve_fetcher import CveStore, FeedSync, MemoryStore, trim_cve  # noqa: E402
 from mvs.inventory import DEMO_INVENTORY, describe_os, parse_brew, parse_install_history  # noqa: E402
 from mvs.matcher import Matcher, affected_status, parse_range  # noqa: E402
@@ -621,6 +622,11 @@ class Hardening(unittest.TestCase):
 
 
 class Reports(unittest.TestCase):
+    def test_plural(self):
+        self.assertEqual(plural(1, 'product'), '1 product')
+        self.assertEqual(plural(0, 'product'), '0 products')
+        self.assertEqual(plural(2, 'match', 'matches'), '2 matches')
+
     def test_html_escapes_what_it_shows(self):
         nasty = '<script>alert(1)</script>'
         cves = [cfg_cve('CVE-X', ('cpe:2.3:a:videolan:vlc_media_player:*:*:*:*:*:*:*:*', {'ee': '99'}))]
@@ -1016,6 +1022,10 @@ class Window(unittest.TestCase):
 
     def test_parts_not_run_are_left_out(self):
         self.assertEqual(gui.summarize({'vulnerabilities': None, 'virus': None}), {})
+
+    def test_took_text(self):
+        self.assertEqual(gui.took_text(44.6), '45 s')
+        self.assertEqual(gui.took_text(192), '3 min 12 s')
 
     def test_choices_round_trip(self):
         folder = tempfile.mkdtemp()

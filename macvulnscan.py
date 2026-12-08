@@ -16,7 +16,7 @@ import sys
 import time
 from datetime import datetime
 
-from mvs import __version__, fix_matrix, hardening, macutil, report
+from mvs import __version__, fix_matrix, hardening, macutil, plural, report
 from mvs.cve_fetcher import FIRST_YEAR, CveStore, FeedSync, MemoryStore, load_demo_cves
 from mvs.inventory import DEMO_INVENTORY, InventoryCollector, load_snapshot, os_label, save_snapshot
 from mvs.macutil import c
@@ -132,7 +132,7 @@ def run_vulnerabilities(args, inventory, notes):
     used = use_user_products([] if args.demo else
                              load_user_products(os.path.join(args.data_dir, USER_PRODUCTS_FILE)))
     if used:
-        say('  using %d product mapping(s) you approved (%s)' % (used, USER_PRODUCTS_FILE))
+        say('  using %s you approved (%s)' % (plural(used, 'product mapping'), USER_PRODUCTS_FILE))
     matched = Matcher(store).run(inventory)
     store.close()
     real = [f for f in matched['findings'] if f['confidence'] != 'name']
@@ -145,18 +145,18 @@ def run_vulnerabilities(args, inventory, notes):
     counts = report.count_by_severity(real)
     kev = sum(1 for f in real if f['kev'])
     checked = sum(1 for r in matched['coverage'] if r['status'] in ('checked', 'name-matched'))
-    say('  %d product(s) compared against %s CVE records' % (checked, '{:,}'.format(db['records'])))
+    say('  %s compared against %s CVE records' % (plural(checked, 'product'), '{:,}'.format(db['records'])))
     say('  %s open CVEs: %s critical, %s high, %d medium, %d low%s' % (
         c(len(real), 'bold'), c(counts['Critical'], 'red'), c(counts['High'], 'red'),
         counts['Medium'], counts['Low'],
         c(', %d exploited in real attacks' % kev, 'red') if kev else ''))
     for p in [p for p in vuln['plan'] if p['confidence'] != 'name'][:12]:
-        say('    %s %-44s %3d CVE(s)  update to %s' % (
+        say('    %s %-44s %3d CVEs  update to %s' % (
             c('%-8s' % p['worst_severity'], sev_color(p['worst_severity'])),
             ('%s %s' % (p['product'], p['installed_version']))[:44], p['cve_count'],
             p['target_version'] or 'the current release'))
     if named:
-        say(c('  %d more possible match(es) by name only: see the report' % len(named), 'gray'))
+        say(c('  %s by name only: see the report' % plural(len(named), 'more possible match', 'more possible matches'), 'gray'))
     return vuln, db
 
 
@@ -174,14 +174,14 @@ def run_virus(args):
         say(c('  XProtect status not available', 'yellow'))
     h = result['history']
     if h.get('available'):
-        say('  XProtect Remediator: %d scan result(s) in the log, last %s' % (h['scans'], h['last_scan'] or '?'))
+        say('  XProtect Remediator: %s in the log, last %s' % (plural(h['scans'], 'scan result'), h['last_scan'] or '?'))
     if result.get('defender'):
         say('  Microsoft Defender: real-time protection %s' % (
             c('on', 'green') if result['defender']['realtime'] else c('off', 'red')))
     for scan in result['scans']:
         say('  %s %s scan: %s' % (scan['engine'], scan['type'], scan['message']))
-    say('  %d detection(s) on record, %s unresolved' % (
-        len(result['detections']), c(len(result['findings']), 'red' if result['findings'] else 'green')))
+    say('  %s on record, %s unresolved' % (
+        plural(len(result['detections']), 'detection'), c(len(result['findings']), 'red' if result['findings'] else 'green')))
     for f in result['findings']:
         say('    %s %s' % (c('%-8s' % f['severity'], sev_color(f['severity'])), f['title']))
     return result
@@ -196,7 +196,7 @@ def run_malware(args):
     s = result['stats']
     say('  checked %d processes, %d launch agents and daemons, %d other autostart entries, %d files' % (
         s.get('processes', 0), s.get('launch_items', 0), s.get('autoruns', 0), s.get('files', 0)))
-    say('  %s lead(s) to review' % c(len(real), 'red' if real else 'green'))
+    say('  %s %s to review' % (c(len(real), 'red' if real else 'green'), 'lead' if len(real) == 1 else 'leads'))
     for f in real[:15]:
         say('    %s %s' % (c('%-8s' % f['severity'], sev_color(f['severity'])), f['title'][:110]))
     return result
@@ -262,8 +262,9 @@ def execute(args):
     if args.snapshot_out and live:
         save_snapshot(inventory, args.snapshot_out)
         say('Inventory saved to %s' % args.snapshot_out)
-    say('%s, %d installed programs, %d macOS update(s) on record' % (
-        os_label(inventory['os']), len(inventory['software']), len(inventory.get('updates') or [])))
+    say('%s, %d installed programs, %s on record' % (
+        os_label(inventory['os']), len(inventory['software']),
+        plural(len(inventory.get('updates') or []), 'macOS update')))
     if mode_note:
         say(c(mode_note, 'yellow'))
 

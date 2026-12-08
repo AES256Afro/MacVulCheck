@@ -12,6 +12,7 @@ import queue
 import sqlite3
 import subprocess
 import threading
+import time
 import traceback
 from datetime import datetime
 
@@ -19,7 +20,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from tkinter import font as tkfont
 
-from . import __version__, actions, ai, fix_matrix, macutil, report, virus_scan
+from . import __version__, actions, ai, fix_matrix, macutil, plural, report, virus_scan
 from .gui_ai import AiPanel
 
 HERE = macutil.app_home()
@@ -151,9 +152,26 @@ def wrapping_label(parent, text='', textvariable=None, style='Dim.TLabel'):
     return label
 
 
+def took_text(seconds):
+    """'45 s' or '3 min 12 s'."""
+    seconds = int(round(seconds))
+    return '%d s' % seconds if seconds < 60 else '%d min %d s' % divmod(seconds, 60)
+
+
+def notify(text):
+    """A macOS notification; text is always our own, never from a scan."""
+    try:
+        subprocess.Popen(['osascript', '-e', 'display notification "%s" with title "MacVulCheck"' % text],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
+
+
 def open_path(path):
     if path and os.path.exists(path):
         subprocess.Popen([macutil.tool('open'), path])
+        return True
+    return False
 
 
 def open_in_editor(path):
@@ -161,6 +179,8 @@ def open_in_editor(path):
     # must be read before it is run, so it goes to TextEdit.
     if path and os.path.exists(path):
         subprocess.Popen([macutil.tool('open'), '-e', path])
+        return True
+    return False
 
 
 class App:
@@ -201,9 +221,13 @@ class App:
         root.after(100, self.pump)
 
     def _bind_keys(self):
+        # Tk's focus calls still name a widget while another app is in front; these events do not lie.
+        self.active = True
+        self.root.bind('<Activate>', lambda e: setattr(self, 'active', True) if e.widget is self.root else None)
+        self.root.bind('<Deactivate>', lambda e: setattr(self, 'active', False) if e.widget is self.root else None)
         # Command-R runs the check and Command-1 to 5 pick a tab, as in other Mac apps.
         self.root.bind_all('<Command-r>', lambda e: self.run_check())
-        self.root.bind_all('<Command-o>', lambda e: open_path(self.paths.get('html')))
+        self.root.bind_all('<Command-o>', lambda e: self.open_file('html'))
         for i in range(5):
             self.root.bind_all('<Command-Key-%d>' % (i + 1), lambda e, i=i: self.tabs.select(i))
 
@@ -260,12 +284,16 @@ class App:
         box = ttk.LabelFrame(left, text='ClamAV scan', padding=10)
         box.pack(fill='x', pady=(10, 0))
         self.scan = tk.StringVar(value='')
+        self.has_clamav = bool(virus_scan.find_clamscan())
+        self.scan_buttons = []
         for value, label in (('', 'No scan'), ('quick', 'Quick scan (minutes)'),
                              ('full', 'Full scan (an hour or more)'), ('custom', 'One folder:')):
             w = ttk.Radiobutton(box, text=label, value=value, variable=self.scan,
                                 command=self._scan_changed)
             w.pack(anchor='w', pady=1)
             self.option_widgets.append(w)
+            if value:
+                self.scan_buttons.append(w)
         row = ttk.Frame(box)
         row.pack(fill='x', pady=(2, 0))
         self.scan_path = tk.StringVar(value=os.path.join(os.path.expanduser('~'), 'Downloads'))
@@ -274,7 +302,7 @@ class App:
         self.scan_browse = ttk.Button(row, text='...', width=3, command=self.pick_folder)
         self.scan_browse.pack(side='left', padx=(4, 0))
         self._scan_changed()
-        if not virus_scan.find_clamscan():
+        if not self.has_clamav:
             ttk.Label(box, text='ClamAV is not installed: brew install clamav, then run freshclam.',
                       style='Dim.TLabel', wraplength=260, justify='left').pack(anchor='w', pady=(4, 0))
 
@@ -319,6 +347,11 @@ class App:
         self._scan_changed()
 
     def _scan_changed(self):
+        # Without ClamAV a scan choice only ends in "not installed", so it cannot be picked.
+        if not self.has_clamav:
+            self.scan.set('')
+            for w in self.scan_buttons:
+                w.configure(state='disabled')
         state = 'normal' if self.scan.get() == 'custom' and not self.running else 'disabled'
         self.scan_entry.configure(state=state)
         self.scan_browse.configure(state=state)
@@ -333,7 +366,7 @@ class App:
         cards = ttk.Frame(tab)
         cards.pack(fill='x', pady=(8, 10))
         self.cards = {}
-        for i, (key, title) in enumerate((('vuln', 'Vulnerabilities'), ('virus', 'XProtect'),
+        for i, (key, title) in enumerate((('vuln', 'Software'), ('virus', 'XProtect'),
                                           ('malware', 'Malware'), ('hardening', 'Settings'))):
             cards.columnconfigure(i, weight=1, uniform='card')
             card = ttk.LabelFrame(cards, padding=(12, 6))
@@ -365,10 +398,10 @@ class App:
         buttons = ttk.Frame(tab)
         buttons.pack(fill='x', pady=(10, 0))
         self.open_report = ttk.Button(buttons, text='Open report',
-                                      command=lambda: open_path(self.paths.get('html')))
+                                      command=lambda: self.open_file('html'))
         self.open_report.pack(side='left')
         self.open_script = ttk.Button(buttons, text='Read the fix script',
-                                      command=lambda: open_in_editor(self.paths.get('sh')))
+                                      command=lambda: self.open_file('sh'))
         self.open_script.pack(side='left', padx=8)
         self.copy_all_summary = ttk.Button(buttons, text='Copy all updates', state='disabled',
                                            command=lambda: self.copy_all(self.copy_all_summary))
@@ -588,6 +621,7 @@ class App:
         self.progress.configure(mode='indeterminate')
         self.progress.start(12)
         self.status.set('Checking...')
+        self.started = time.monotonic()
         threading.Thread(target=self.work, args=(argv,), daemon=True).start()
 
     def work(self, argv):
@@ -636,7 +670,11 @@ class App:
             return
         self.show_result(value['result'], value['paths'])
         self.tabs.select(0)
-        self.status.set('Done. Reports saved in %s' % os.path.dirname(value['paths']['html']))
+        took = took_text(time.monotonic() - self.started)
+        self.status.set('Done in %s. Reports saved in %s' % (took, os.path.dirname(value['paths']['html'])))
+        # A full check takes minutes, so people switch away; tell them when it is done.
+        if not self.active:
+            notify('The check finished in %s.' % took)
 
     # ---------------------------------------------------------------- results --
     def show_result(self, result, paths):
@@ -647,20 +685,20 @@ class App:
             '  ' + meta['mode_note'] if meta.get('mode_note') else ''))
         s = summarize(result)
         self._card('vuln', s.get('vuln'), lambda v: (
-            str(v['total']), '%d critical, %d high in %d program(s)%s' % (
-                v['critical'], v['high'], v['products'],
+            str(v['total']), '%d critical, %d high in %s%s' % (
+                v['critical'], v['high'], plural(v['products'], 'program'),
                 '\n%d exploited in real attacks' % v['kev'] if v['kev'] else ''),
             'Critical' if v['critical'] or v['kev'] else 'High' if v['high'] else 'Low'))
         self._card('virus', s.get('virus'), lambda v: (
-            'On' if v['on'] else 'Off', '%s\n%d detection(s) on record, %d unresolved' % (
+            'On' if v['on'] else 'Off', '%s\n%s on record, %d unresolved' % (
                 'XProtect checks files when they open' if v['realtime'] else 'XProtect launch scans OFF',
-                v['detections'], v['unresolved']),
+                plural(v['detections'], 'detection'), v['unresolved']),
             'Critical' if not v['on'] or v['unresolved'] else 'Low'))
         self._card('malware', s.get('malware'), lambda v: (
-            str(v['leads']), 'lead(s) to review, %d serious' % v['serious'],
+            str(v['leads']), '%s to review, %d serious' % ('lead' if v['leads'] == 1 else 'leads', v['serious']),
             'High' if v['serious'] else 'Medium' if v['leads'] else 'Low'))
         self._card('hardening', s.get('hardening'), lambda v: (
-            str(v['fail']), 'to fix, %d more recommended, %d fine' % (v['warn'], v['pass']),
+            str(v['fail']), 'to fix\n%d suggested, %d fine' % (v['warn'], v['pass']),
             'High' if v['fail'] else 'Low'))
 
         chunks = []
@@ -707,8 +745,8 @@ class App:
         rest = [p['product'] for p in plan if p.get('method') != 'brew' and p.get('confidence') != 'name']
         note = []
         if count:
-            note.append('Updates %d program(s). Paste it into Terminal, or press "Run all". Casks of apps '
-                        'that are open may ask you to quit them first.' % count)
+            note.append('Updates %s. Paste it into Terminal, or press "Run all". Casks of apps '
+                        'that are open may ask you to quit them first.' % plural(count, 'program'))
         if rest:
             note.append('Not covered, update another way (Fix plan above): %s.' % ', '.join(rest))
         self.all_note.set(' '.join(note))
@@ -784,6 +822,13 @@ class App:
         started, message = actions.run_in_terminal(title, steps, action['admin'])
         self.status.set('Started in a Terminal window. When it finishes, press Run check to confirm.'
                         if started else message)
+
+    def open_file(self, kind):
+        path = self.paths.get(kind)
+        opened = open_in_editor(path) if kind == 'sh' else open_path(path)
+        if not opened:
+            self.status.set('No %s to open yet: run a check first.' % ('fix script' if kind == 'sh' else 'report')
+                            if not path else 'That file is gone (moved or deleted): %s' % path)
 
     def open_action(self, action):
         label = action['open'][0]
