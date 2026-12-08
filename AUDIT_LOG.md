@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 5
-Current category / sweep: Stage 5 closed (bugs, code quality and security each stopped at the 10-sweep cap); Stage 6
+Current category / sweep: Stages 5 and 6 closed (bugs, code quality and security each stopped at the 10-sweep cap); Stage 7
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -11,7 +11,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 - [x] Stage 3: polish sweeps (quality of life, optimization and new features retired; readability, usability and visual stopped at the 10-sweep cap)
 - [x] Stage 4: midpoint review (what you might be missing, 2 items built, 2 planned; audit-mural-midpoint.html)
 - [x] Stage 5: re-audit (bugs, code quality and security stopped at the 10-sweep cap; M5 and M6 done, M3 HELD)
-- [ ] Stage 6: close the gaps
+- [x] Stage 6: close the gaps (seven gaps, each with what, why and fix)
 - [ ] Stage 7: final mural
 
 ## Sweep history
@@ -853,7 +853,7 @@ Each gap: what it is, why it matters, and the fix with how it was checked.
    - Fix: each form found was added with a test and a timing check, and the README's Limits section now says the command checks match patterns and a shell can spell a command in more ways than they cover.
 6. Secret redaction was checked on made-up lines only.
    - Why: Explain sends finding text to an AI service; too narrow a rule leaks a credential, too wide a rule removes CVE text the model needs.
-   - Fix: every rule has a test both ways, and the new rules were run over a sample of the real CVE descriptions in the local database and compared with the rules before security sweep 9 (see the count below).
+   - Fix: every rule has a test both ways, and the new rules were run over a sample of the real CVE descriptions in the local database and compared with the rules before security sweep 9: on every seventh description in the local database (about 47,500), the rules before sweep 9 change 38 and the current ones 40. The two new ones remove the value of `&password=` and `hmac_key=` in example code inside the description, which is the side to err on. The 38 are the same in both.
 7. The midpoint mural called Stage 3 done before its readability sweeps had finished.
    - Why: the mural is the record a reader checks first.
    - Fix: readability finished at its 10-sweep cap afterwards (Stage 3 details); the final mural gives the true order, and the midpoint mural is kept as written as a dated record.
