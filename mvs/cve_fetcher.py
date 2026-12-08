@@ -1,7 +1,8 @@
 """CVE collection: NVD JSON 2.0 data feeds into a local SQLite store.
 
-The yearly feeds are the single source. Each record can carry two kinds of
-applicability data and the store keeps both:
+The NVD feeds (yearly plus "modified") are the single source. A record can carry
+two kinds of applicability data; the store keeps one of them, NVD configurations
+when present and otherwise the vendor's affected ranges:
 
   * NVD "configurations": CPE match criteria with version ranges. NVD adds
     these by hand, and since 2024 it has done so for under half of new CVEs.

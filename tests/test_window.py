@@ -57,6 +57,9 @@ class Window(unittest.TestCase):
             row = next(i for i in app.plan_tree.get_children() if i in app.plan_rows)
             app.plan_tree.selection_set(row)
             self.root.update()
+            # Return does what a double-click does, for keyboard use.
+            for tree in (app.plan_tree, app.find_tree):
+                self.assertTrue(tree.bind('<Return>'))
             outcome['result']['vulnerabilities'] = None
             with mock.patch.object(gui, 'notify'):
                 app.finish('done', outcome)

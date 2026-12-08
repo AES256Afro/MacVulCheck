@@ -79,7 +79,7 @@ The right side has five tabs:
 
 On start the window shows the last report. It writes the same four files as the command line.
 
-Shortcuts: Command-R runs the check, Command-O opens the HTML report, Command-1 to Command-5 pick a tab. Double-click a Fix plan row to copy its command, or an Other findings row to open its settings pane. The window needs at least 1060 by 760 points.
+Shortcuts: Command-R runs the check, Command-O opens the HTML report, Command-1 to Command-5 pick a tab. Double-click a Fix plan row, or select it and press Return, to copy its command; do the same on an Other findings row to open its settings pane. The window needs at least 1060 by 760 points.
 
 ### The update commands
 

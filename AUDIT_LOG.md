@@ -123,6 +123,8 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | visual | 8 | 0 | 0 | 0 | yes |
 | 3 | usability | 8 | 0 | 0 | 0 | yes |
 | 3 | new features | 8 | 0 | 0 | 0 | yes |
+| 3 | readability | 6 | 5 | 5 | 0 | no |
+| 3 | usability | 9 | 2 | 2 | 0 | no |
 
 ### Stage 1 details
 
@@ -536,6 +538,16 @@ New features #7
 Visual #8 and usability #8: clean. Every tab at 1440x900 (recent sweeps looked only at the 1060x760 minimum): the four cards share the width evenly, "Do these first" and the findings list take the extra height, the detail pane wraps at its width, and the Summary buttons keep "Copy updates" apart on the right.
 
 New features #8: clean. Went over what a run tells the user about its own limits (data age, skipped parts, privacy-blocked folders, root-only cron table, name-only matches): each now has a note in the CLI, the report and the window.
+
+Readability #6 (sixth independent review, 5 items, all fixed)
+- The `cve_fetcher` module docstring said the store keeps both kinds of applicability data and that the yearly feeds are the only source; it keeps NVD configurations when present and the vendor ranges otherwise, and also reads the "modified" feed.
+- The CLI said "N withdrawn" for a count the feed log calls "removed", which also covers records dropped for naming nothing that runs on a Mac: now "removed".
+- `gui.summarize` returned card figures, while `hardening.summarize` (which it calls) returns status counts: renamed `card_figures`.
+- A conditional colour that picked the same value both ways is gone; a test comment about Suggested rows moved to the assert it describes and uses the window's word.
+
+Usability #9
+- In the Fix plan and Other findings lists only a double-click acted on a row. Return now does the same (copy the command, open the settings pane); README updated; the window test checks both bindings (fails on the old code).
+- The stale-data note from new features #7 told window users to "run without --no-network", an option the window does not show. It now says to tick "Download updates first" in the window or leave out `--no-network` on the command line.
 
 ## Plan and milestones
 

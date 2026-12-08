@@ -99,7 +99,7 @@ def latest_report():
     return None
 
 
-def summarize(result):
+def card_figures(result):
     """The figures the summary cards show, from a report result."""
     out = {}
     vuln = result.get('vulnerabilities')
@@ -485,6 +485,7 @@ class App:
         self.explain_plan_button.grid(row=1, column=1, sticky='ew', padx=(6, 0), pady=(6, 0))
         self.plan_tree.bind('<<TreeviewSelect>>', self.plan_selected)
         self.plan_tree.bind('<Double-1>', self.copy_plan_command)
+        self.plan_tree.bind('<Return>', self.copy_plan_command)
         self.plan_rows = {}
 
         # Packed from the bottom first, so a short window squeezes the Commands list, not this box.
@@ -552,6 +553,7 @@ class App:
         self.explain_find_button.pack(side='left', padx=(6, 0))
         self.find_tree.bind('<<TreeviewSelect>>', self.finding_selected)
         self.find_tree.bind('<Double-1>', lambda e: self.open_finding())
+        self.find_tree.bind('<Return>', lambda e: self.open_finding())
         self.find_rows = {}
         self.find_actions = {}
 
@@ -711,7 +713,7 @@ class App:
         self.heading.set('%s, %s. Checked %s.%s' % (
             meta.get('host', ''), meta.get('os_label', ''), meta.get('generated', ''),
             '  ' + meta['mode_note'] if meta.get('mode_note') else ''))
-        s = summarize(result)
+        s = card_figures(result)
         self._card('vuln', s.get('vuln'), lambda v: (
             str(v['total']), '%d critical, %d high in %s%s' % (
                 v['critical'], v['high'], plural(v['products'], 'program'),
@@ -813,7 +815,7 @@ class App:
             small.configure(text='not checked')
             return
         value, text, sev = fmt(data)
-        big.configure(text=value, foreground=SEV_COLORS['Low'] if sev == 'Low' else SEV_COLORS[sev])
+        big.configure(text=value, foreground=SEV_COLORS[sev])
         small.configure(text=text)
 
     def plan_selected(self, _event=None):

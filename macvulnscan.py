@@ -114,7 +114,8 @@ def stale_note(last_sync, now):
     if days <= STALE_DAYS:
         return ''
     return ('The CVE data is %d days old (last updated %s), so CVEs published since then are not '
-            'checked. Run without --no-network to update it.'
+            'checked. To update it, tick "Download updates first" in the window, or leave out '
+            '--no-network on the command line.'
             % (days, datetime.fromtimestamp(last_sync).strftime('%Y-%m-%d')))
 
 
@@ -132,7 +133,7 @@ def open_store(args, notes):
             if summary.get('skipped'):
                 say('  CVE data is current (%s)' % summary['skipped'])
             else:
-                say('  CVE data updated: %d new, %d changed, %d withdrawn'
+                say('  CVE data updated: %d new, %d changed, %d removed'
                     % (summary['new'], summary['changed'], summary['removed']))
         except Exception as e:  # network, disk or feed format: keep going on old data
             store.rollback()

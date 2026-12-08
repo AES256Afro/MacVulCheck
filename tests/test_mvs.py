@@ -1603,16 +1603,16 @@ class Window(unittest.TestCase):
     }
 
     def test_summary_figures(self):
-        s = gui.summarize(self.RESULT)
+        s = gui.card_figures(self.RESULT)
         self.assertEqual(s['vuln'], {'total': 3, 'critical': 1, 'high': 1, 'kev': 1, 'products': 1})
         self.assertEqual(s['virus'], {'on': True, 'launch_scans': True, 'unresolved': 1, 'detections': 2})
         self.assertEqual(s['malware'], {'leads': 1, 'serious': 0})
         self.assertEqual(s['hardening'], {'fail': 1, 'warn': 1, 'pass': 1})
         off = dict(self.RESULT, virus=dict(self.RESULT['virus'], gatekeeper=False))
-        self.assertFalse(gui.summarize(off)['virus']['on'])
+        self.assertFalse(gui.card_figures(off)['virus']['on'])
 
     def test_parts_not_run_are_left_out(self):
-        self.assertEqual(gui.summarize({'vulnerabilities': None, 'virus': None}), {})
+        self.assertEqual(gui.card_figures({'vulnerabilities': None, 'virus': None}), {})
 
     def test_every_plan_group_has_a_short_title(self):
         self.assertEqual(set(t for _, t in fix_matrix.PLAN_GROUPS), set(gui.SHORT_GROUPS))
@@ -1632,13 +1632,13 @@ class Window(unittest.TestCase):
 
     def test_findings_rows(self):
         rows = gui.findings_rows(self.RESULT)
+        # A Suggested row ranks with the Low findings whatever its own severity.
         self.assertEqual([r[0] for r in rows], ['Critical', 'High', 'Medium', 'High'])
         self.assertEqual(rows[3][1], 'Suggested')  # shown with its own severity, as in the report
         fv = rows[0]
         self.assertEqual(fv[2], 'Now: FileVault is Off. Goal: FileVault is on')  # one full stop
         self.assertIn('Terminal: sudo fdesetup enable', fv[4])
         self.assertEqual(rows[1][3], '/tmp/bad')
-        # a warning is advice, so it ranks below real problems whatever its own severity
         self.assertEqual(rows[3][2], 'Now: On. Goal: Guest account is off')
         self.assertIn('Note: Guests lose access', rows[3][4])
         self.assertTrue(fv[5]['admin'] and fv[5]['run'])
