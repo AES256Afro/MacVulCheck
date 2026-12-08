@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 2
-Current category / sweep: code quality #4
+Current category / sweep: bugs #5
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -65,6 +65,9 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 2 | code quality | 3 | 0 | 0 | 0 | yes |
 | 2 | bugs | 3 | 1 | 1 | 0 | no |
 | 2 | security | 3 | 0 | 0 | 0 | yes |
+| 2 | code quality | 4 | 0 | 0 | 0 | yes (retired: 3 clean in a row) |
+| 2 | bugs | 4 | 1 | 1 | 0 | no |
+| 2 | security | 4 | 0 | 0 | 0 | yes (retired: 3 clean in a row) |
 
 ### Stage 1 details
 
@@ -240,6 +243,13 @@ Bugs #3
 - On the first days of a year NVD may not yet publish that year's feed. Its `.meta` returned 404, the whole sync failed, and so the small "modified" feed with every recent change was never read. A 404 for the current year's feed is now logged and skipped. Test `test_new_year_feed_not_published_yet`.
 
 Security #3: clean (report links: only http(s) URLs become links, tested; HTML escaping tested with script tags in every field; downloads are checked against NVD's published SHA-256 and rolled back on mismatch).
+
+Code quality #4: clean. Retired after sweeps 2, 3 and 4.
+
+Bugs #4
+- In the same kind of sandbox that breaks codesign, `xprotect status` reports launch and background scans as disabled while they are on (checked on this Mac: "disabled" inside, "enabled" outside). The report then advised turning on something already on. The codesign probe moved to `macutil.codesign_works()`; when it fails, XProtect scan status is left unknown instead of read.
+
+Security #4: clean (re-read actions, fix script rendering, report escaping and AI mapping storage after the sweep 1 to 3 changes). Retired after sweeps 2, 3 and 4.
 
 ## Plan and milestones
 

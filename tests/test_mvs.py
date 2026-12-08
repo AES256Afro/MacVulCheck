@@ -613,17 +613,17 @@ class Signatures(unittest.TestCase):
         def fake_run(args, timeout=60, input_bytes=None):
             if args[1] == '-dv':
                 return True, '', 'Executable=/x\nAuthority=Developer ID Application: X'
-            if args[-1] == malware_scan.CODESIGN_CONTROL:
+            if args[-1] == malware_scan.macutil.CODESIGN_CONTROL:
                 return control_ok, '', '' if control_ok else 'invalid signature (code or signature have been modified)'
             return False, '', '/x: invalid signature (code or signature have been modified)'
         saved = malware_scan.macutil.run
         malware_scan.macutil.run = fake_run
-        malware_scan._CODESIGN_WORKS.clear()
+        malware_scan.macutil._CODESIGN_WORKS.clear()
         try:
             return malware_scan.code_signature('/x')
         finally:
             malware_scan.macutil.run = saved
-            malware_scan._CODESIGN_WORKS.clear()
+            malware_scan.macutil._CODESIGN_WORKS.clear()
 
     def test_modified_signature_is_reported(self):
         self.assertEqual(self.verdict(True), 'invalid')

@@ -67,6 +67,19 @@ def tool(name):
 _ENV = dict(os.environ, HOMEBREW_NO_ANALYTICS='1', HOMEBREW_NO_AUTO_UPDATE='1', HOMEBREW_NO_ENV_HINTS='1')
 
 
+_CODESIGN_WORKS = []
+CODESIGN_CONTROL = '/bin/ls'
+
+
+def codesign_works():
+    """False when codesign rejects even an Apple binary, as it does inside some
+    sandboxes. There other system tools (xprotect status) misreport too."""
+    if not _CODESIGN_WORKS:
+        ok, _out, _err = run(['codesign', '--verify', '--strict', CODESIGN_CONTROL], timeout=30)
+        _CODESIGN_WORKS.append(bool(ok) or not os.path.exists(CODESIGN_CONTROL))
+    return _CODESIGN_WORKS[0]
+
+
 def which_trusted(name):
     """shutil.which, but only from a folder other users cannot write to:
     PATH can name ~/bin or '.', and the checks run these tools as you."""

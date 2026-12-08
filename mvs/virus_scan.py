@@ -66,7 +66,8 @@ def xprotect_state():
              'remediator_version': str(remediator.get('CFBundleShortVersionString') or ''),
              'launch_scans': None, 'background_scans': None}
     ok, out, _err = macutil.run(['xprotect', 'status'], timeout=20)
-    if ok:
+    # In a sandbox where codesign fails, xprotect also says "disabled" for scans that are on.
+    if ok and macutil.codesign_works():
         state.update(parse_xprotect_status(out))
     return state
 
