@@ -1157,6 +1157,28 @@ class CommandLine(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, r'cannot read the inventory snapshot .*missing\.json'):
                 load_snapshot(os.path.join(folder, 'missing.json'))
 
+    def test_compare_with_previous_report(self):
+        def result(host, mode, cves):
+            return {'meta': {'host': host, 'mode_note': mode, 'generated': '2026-12-01 09:30'},
+                    'vulnerabilities': {'findings': [{'cve_id': c, 'product': 'Firefox'} for c in cves]}}
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertIsNone(report.compare_with_previous(folder, result('mac', '', ['CVE-1'])))
+            for stamp, old in (('20261201-093000', result('mac', '', ['CVE-1', 'CVE-2'])),
+                               ('20261202-093000', result('mac', 'Demo run', ['CVE-9'])),
+                               ('20261203-093000', None)):
+                with open(os.path.join(folder, 'report-%s.json' % stamp), 'w') as f:
+                    f.write(json.dumps(old) if old else '{broken')
+            # The newest report is unreadable and the next is a demo run: the live one counts.
+            change = report.compare_with_previous(folder, result('mac', '', ['CVE-2', 'CVE-3', 'CVE-4']))
+            self.assertEqual(change, {'previous': '2026-12-01 09:30', 'new': 2, 'closed': 1,
+                                      'new_ids': ['CVE-3', 'CVE-4']})
+            self.assertEqual(report.since_last_text(change),
+                             'Since the check of 2026-12-01 09:30: 2 new open CVEs, 1 closed.')
+            same = report.compare_with_previous(folder, result('mac', '', ['CVE-1', 'CVE-2']))
+            self.assertEqual(report.since_last_text(same), 'No change in open CVEs since the check of 2026-12-01 09:30.')
+            self.assertIsNone(report.compare_with_previous(folder, result('other mac', '', ['CVE-1'])))
+            self.assertIsNone(report.compare_with_previous(folder, {'meta': {}, 'vulnerabilities': None}))
+
     def test_autostart_text(self):
         from mvs.malware_scan import autostart_text
         self.assertEqual(autostart_text({'autoruns': 24, 'launch_items': 24}),

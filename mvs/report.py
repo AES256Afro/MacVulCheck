@@ -1,6 +1,8 @@
 """Report writers: one self-contained HTML page, plus JSON and CSV."""
 import csv
+import glob
 import json
+import os
 from html import escape as e
 
 from . import fix_matrix, hardening, malware_scan, plural, virus_scan
@@ -438,6 +440,8 @@ def render_html(result):
                 ' in %d s' % meta['elapsed'] if meta.get('elapsed') else '',
                 ' <b>%s</b>' % e(meta['mode_note']) if meta.get('mode_note') else ''),
             '<div id="summary">%s</div>' % _summary(result)]
+    if meta.get('since_last'):
+        body.append('<p>%s</p>' % e(since_last_text(meta['since_last'])))
     if vuln is not None:
         nav += [('#plan', 'Fix plan'), ('#matrix-h', 'Fix matrix')]
         body.append(_vulnerabilities(vuln, meta))
@@ -466,6 +470,45 @@ def render_html(result):
 # ------------------------------------------------------------- JSON / CSV ----
 CSV_FIELDS = ['priority', 'cve_id', 'severity', 'cvss_score', 'kev', 'product', 'installed_version',
               'vulnerable_range', 'fixed_in', 'confidence', 'action', 'published', 'nvd_url', 'advisory']
+
+
+def _open_cves(result):
+    vuln = result.get('vulnerabilities') or {}
+    return {(f.get('cve_id'), f.get('product')) for f in vuln.get('findings') or []}
+
+
+def compare_with_previous(out_dir, result):
+    """What changed in the open CVEs since the newest earlier report in out_dir for
+    the same Mac and the same kind of run, or None when there is no such report."""
+    if result.get('vulnerabilities') is None:
+        return None
+    meta = result['meta']
+    for path in sorted(glob.glob(os.path.join(out_dir, 'report-*.json')), reverse=True):
+        try:
+            with open(path, encoding='utf-8') as f:
+                old = json.load(f)
+            old_meta = old['meta']
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        # A demo or snapshot run next to a live one would show every CVE as new or gone.
+        if (old_meta.get('host'), old_meta.get('mode_note')) != (meta.get('host'), meta.get('mode_note')) \
+                or old.get('vulnerabilities') is None:
+            continue
+        before, now = _open_cves(old), _open_cves(result)
+        return {'previous': old_meta.get('generated') or '', 'new': len(now - before),
+                'closed': len(before - now),
+                'new_ids': sorted({cve for cve, _product in now - before})[:20]}
+    return None
+
+
+def since_last_text(change):
+    """'Since the check of 2026-12-01 09:30: 3 new open CVEs, 5 closed.'"""
+    if not change:
+        return ''
+    if not change['new'] and not change['closed']:
+        return 'No change in open CVEs since the check of %s.' % change['previous']
+    return 'Since the check of %s: %s, %d closed.' % (
+        change['previous'], plural(change['new'], 'new open CVE'), change['closed'])
 
 
 def write_html(path, result):

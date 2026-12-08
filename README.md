@@ -142,6 +142,8 @@ Each run writes four files to `reports/`:
 - `report-<time>.csv`: the fix matrix as a spreadsheet.
 - `fix-plan-<time>.sh`: a bash script. Part 1 runs `brew upgrade` for every vulnerable program Homebrew manages and opens the App Store or Software Update where those do the update. Part 2 lists the setting changes, all commented out, to enable one at a time.
 
+When the folder already holds a report of the same Mac and the same kind of run, the new one says what changed since then: "Since the check of 2026-12-01 09:30: 3 new open CVEs, 5 closed." The line is in the terminal output, the top of the HTML report, the window's Summary tab and the JSON (`meta.since_last`, with up to 20 of the new CVE ids).
+
 ## The five parts
 
 **CVE collection** (`mvs/cve_fetcher.py`). Downloads the NVD JSON 2.0 yearly feeds and the "modified" feed, verifies each against its published SHA-256, and keeps the records that can apply to macOS software in SQLite, indexed by product. No API key and no rate limit, because it never calls the NVD search API. A failed or altered download is rolled back.
@@ -191,7 +193,7 @@ Apple patches the current macOS and the two releases before it. A Mac on an olde
 python3 -m unittest discover -s tests
 ```
 
-127 tests, no network or particular Mac state needed. The model client tests talk to a fake server on 127.0.0.1. The window tests are skipped on a Python without tkinter, and the test that opens the window on the demo data is skipped where no window server is reachable (SSH, a sandbox).
+128 tests, no network or particular Mac state needed. The model client tests talk to a fake server on 127.0.0.1. The window tests are skipped on a Python without tkinter, and the test that opens the window on the demo data is skipped where no window server is reachable (SSH, a sandbox).
 
 ## Layout
 

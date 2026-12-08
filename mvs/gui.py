@@ -710,9 +710,10 @@ class App:
 
     def _show_summary(self, result, paths):
         meta = result.get('meta') or {}
-        self.heading.set('%s, %s. Checked %s.%s' % (
+        self.heading.set('%s, %s. Checked %s.%s%s' % (
             meta.get('host', ''), meta.get('os_label', ''), meta.get('generated', ''),
-            '  ' + meta['mode_note'] if meta.get('mode_note') else ''))
+            '  ' + meta['mode_note'] if meta.get('mode_note') else '',
+            '  ' + report.since_last_text(meta['since_last']) if meta.get('since_last') else ''))
         s = card_figures(result)
         self._card('vuln', s.get('vuln'), lambda v: (
             str(v['total']), '%d critical, %d high in %s%s' % (
