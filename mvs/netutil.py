@@ -60,13 +60,21 @@ def _open(url, params, headers, timeout, data=None):
 _CUT_SHORT = (http.client.HTTPException, EOFError)
 
 
+def _read(r):
+    try:
+        return r.read()
+    except _CUT_SHORT as e:
+        raise OSError('the connection closed before the whole answer arrived (%s)'
+                      % e.__class__.__name__) from e
+
+
 def http_get_bytes(url, params=None, headers=None, timeout=60):
     h = {'Accept-Encoding': 'gzip'}
     if headers:
         h.update(headers)
     with _open(url, params, h, timeout) as r:
+        body = _read(r)
         try:
-            body = r.read()
             if (r.headers.get('Content-Encoding') or '').lower() == 'gzip':
                 body = gzip.decompress(body)
         except _CUT_SHORT as e:
@@ -87,11 +95,7 @@ def http_post_json(url, body, timeout=60):
     data = json.dumps(body).encode('utf-8')
     with _open(url, None, {'Content-Type': 'application/json', 'Accept': 'application/json'},
                timeout, data) as r:
-        try:
-            return json.loads(r.read().decode('utf-8'))
-        except _CUT_SHORT as e:
-            raise OSError('the connection closed before the whole answer arrived (%s)'
-                          % e.__class__.__name__) from e
+        return json.loads(_read(r).decode('utf-8'))
 
 
 def http_get_text(url, params=None, headers=None, timeout=60):

@@ -139,6 +139,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 5 | code quality | 1 | 1 | 1 | 0 | no |
 | 5 | bugs | 2 | 7 | 7 | 0 | no |
 | 5 | security | 2 | 4 | 4 | 0 | no |
+| 5 | code quality | 2 | 8 | 8 | 0 | no |
 
 ### Stage 1 details
 
@@ -613,6 +614,14 @@ Bugs #2, security #2 (two independent reviews focused on the code added since th
 - "Open advisory" opened whatever `url` the report JSON on disk held, `file://` included. `actions.package_action` rebuilds the osv.dev link from a validated id (security). Test `test_package_action_url_comes_from_the_id`.
 - `unused_stamp` looked only for the JSON, while the HTML was written first, and two runs could pick the same name between the check and the write. It now reserves the JSON with an exclusive create, also treats an existing HTML, CSV or fix plan as taken, and the JSON is written first (bugs, security). In `test_report_folder_odd_files`.
 - Checked, not changed: `--schedule-plist` from the packaged app would point launchd at a temporary folder, but the packaged app opens only the window, which has no schedule option, so the option is reachable only from source.
+
+Code quality #2 (independent review of the Stage 5 code; demo report, JSON and fix plan byte-identical before and after, timestamps masked)
+- `--schedule-plist` with `--packages` wrote a job that never checked packages, and said nothing. The job now carries `--packages`; the help text and README say so. In `test_schedule_plist`.
+- `packages.py` had its own two severity orders (one dict, one list that raised on an unknown name); both use `SEVERITY_ORDER`.
+- Lowest or highest version by hand-written loop in `packages.fixed_version` and `fix_matrix._max_version`: now `min`/`max` with `cmp_to_key(compare_versions)`. `packages.is_affected` is `versioncmp.version_in_range`.
+- `netutil` read and wrapped a cut-short answer the same way in two places: one `_read` helper.
+- `HttpError` listed next to `OSError` it now subclasses; a leftover `or ''` in `ai.redact`.
+- Tests: a note assertion repeated in weaker form, and a separate `test_redact` for the home folder and host name, folded into `test_redact_removes_credentials`.
 
 ## Stage 4: midpoint review
 

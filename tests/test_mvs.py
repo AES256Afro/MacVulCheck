@@ -1242,6 +1242,12 @@ class CommandLine(unittest.TestCase):
         for text in ('Update the password manager', 'improper auth: bypass', 'brew upgrade token-tools',
                      'ssh -p 2222 host', 'mkdir -p /tmp/a', 'the -u flag'):
             self.assertEqual(ai.redact(text), text)
+        home = os.path.expanduser('~')
+        text = ai.redact('Found in %s on %s.' % (os.path.join(home, 'Downloads', 'a.dmg'), platform.node()))
+        self.assertNotIn(home, text)
+        self.assertIn('~/Downloads/a.dmg', text)
+        if len(platform.node()) > 2:
+            self.assertNotIn(platform.node(), text)
         started = time.time()
         ai.redact('authorization:' + ' ' * 40000 + '"')
         self.assertLess(time.time() - started, 1)
@@ -1305,7 +1311,6 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(packages.by_package(out['findings']),
                          [{'ecosystem': 'PyPI', 'package': 'jinja2', 'version': '2.10', 'advisories': 2,
                            'worst': 'High', 'update_to': '2.10.1'}])
-        self.assertTrue(any('GHSA-2' in n for n in out['notes']))
         html = report.render_html({'meta': {}, 'packages': {'checked': 2, 'findings': [
             dict(out['findings'][0], summary='<script>x</script>')], 'notes': []}})
         self.assertIn('id="packages"', html)
@@ -1396,6 +1401,9 @@ class CommandLine(unittest.TestCase):
             self.assertEqual(cmd[-2:], ['--skip', 'virus'])
             self.assertEqual(job['StartCalendarInterval'], {'Weekday': 1, 'Hour': 9, 'Minute': 0})
             self.assertFalse(os.path.exists('r'))  # nothing was checked or written besides the plist
+            self.assertNotIn('--packages', cmd)
+            self.assertEqual(macvulnscan.schedule_job(macvulnscan.parse_args(['--packages']))['ProgramArguments'][-1],
+                             '--packages')
 
     def test_old_cve_data_gets_a_note(self):
         import macvulnscan
@@ -1799,14 +1807,6 @@ class AiMisc(unittest.TestCase):
                 self.assertIsNotNone(matcher.find_entry(app(name, '1.0')), name)
         finally:
             matcher.use_user_products([])
-
-    def test_redact(self):
-        home = os.path.expanduser('~')
-        text = ai.redact('Found in %s on %s.' % (os.path.join(home, 'Downloads', 'a.dmg'), platform.node()))
-        self.assertNotIn(home, text)
-        self.assertIn('~/Downloads/a.dmg', text)
-        if len(platform.node()) > 2:
-            self.assertNotIn(platform.node(), text)
 
     def test_explain_prompt_uses_report_facts(self):
         entry = {'product': 'Widget Pro', 'installed_version': '3.2.0', 'target_version': '4.0', 'cve_count': 2,

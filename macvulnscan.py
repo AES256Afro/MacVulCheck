@@ -79,7 +79,7 @@ def parse_args(argv=None):
     out.add_argument('--open', action='store_true', help='open the HTML report when done')
     out.add_argument('--schedule-plist', metavar='FILE',
                      help='write a launchd job file that runs this check (with the same --out, '
-                          '--data-dir and --skip) every Monday at 09:00, then stop. Nothing is '
+                          '--data-dir, --skip and --packages) every Monday at 09:00, then stop. Nothing is '
                           'installed: the output says how to load it.')
     out.add_argument('-v', '--verbose', action='store_true', help='show progress details')
     out.add_argument('--version', action='version', version='MacVulCheck ' + __version__)
@@ -110,6 +110,8 @@ def schedule_job(args):
     command = [sys.executable, os.path.abspath(__file__), '--out', out, '--data-dir', data]
     for part in args.skip or []:
         command += ['--skip', part]
+    if args.packages:
+        command.append('--packages')
     log = os.path.join(out, 'scheduled-check.log')
     return {'Label': SCHEDULE_LABEL, 'ProgramArguments': command,
             'StartCalendarInterval': {'Weekday': 1, 'Hour': 9, 'Minute': 0},

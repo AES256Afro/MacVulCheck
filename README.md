@@ -44,7 +44,7 @@ Other ways to run it:
 | `python3 macvulnscan.py --skip malware` | Leaves a part out (`vulnerabilities`, `virus`, `malware`, `hardening`). |
 | `python3 macvulnscan.py --vt-key KEY` | Looks up the SHA-256 of flagged files on VirusTotal (or set `VT_API_KEY`). Only hashes are sent. |
 | `python3 macvulnscan.py --packages` | Also looks up the Python packages (python.org, Homebrew and `pip install --user` site-packages) and global npm packages on [osv.dev](https://osv.dev), which holds the PyPI and npm advisories NVD does not map to products. Sends each package's name and version there; off by default, and the window's "Python/Node packages (osv.dev)" box does the same. |
-| `python3 macvulnscan.py --schedule-plist job.plist` | Writes a launchd job that runs the check every Monday at 09:00 (with the same `--out`, `--data-dir` and `--skip`), and prints the two commands that turn it on and off. Nothing is installed until you run them. Each run compares itself with the last report, so the HTML report says what is new. |
+| `python3 macvulnscan.py --schedule-plist job.plist` | Writes a launchd job that runs the check every Monday at 09:00 (with the same `--out`, `--data-dir`, `--skip` and `--packages`), and prints the two commands that turn it on and off. Nothing is installed until you run them. Each run compares itself with the last report, so the HTML report says what is new. |
 
 Everything works as a normal user; no sudo needed. Give Terminal (or the app) Full Disk Access in System Settings > Privacy & Security if you want the malware scan to read every user folder.
 

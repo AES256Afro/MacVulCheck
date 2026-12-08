@@ -15,8 +15,8 @@ import json
 import os
 import re
 
-from . import netutil
-from .versioncmp import compare_versions
+from . import SEVERITY_ORDER, netutil
+from .versioncmp import compare_versions, version_in_range
 
 OSV_BATCH = 'https://api.osv.dev/v1/querybatch'
 OSV_VULN = 'https://api.osv.dev/v1/vulns/'
@@ -182,15 +182,8 @@ def affected_ranges(record, package):
 
 
 def is_affected(version, ranges):
-    for introduced, fixed, last in ranges:
-        if introduced not in ('', '0') and compare_versions(version, introduced) < 0:
-            continue
-        if fixed and compare_versions(version, fixed) >= 0:
-            continue
-        if last and compare_versions(version, last) > 0:
-            continue
-        return True
-    return False
+    return any(version_in_range(version, start_incl=i if i not in ('', '0') else None,
+                                end_excl=f or None, end_incl=l or None) for i, f, l in ranges)
 
 
 def fixed_version(record, package):
@@ -198,13 +191,7 @@ def fixed_version(record, package):
     record, or ''. A record can list one fix per release line."""
     fixes = [r[1] for r in affected_ranges(record, package) if r[1]]
     later = [f for f in fixes if compare_versions(f, package['version']) > 0]
-    if not later:
-        return ''
-    best = later[0]
-    for f in later[1:]:
-        if compare_versions(f, best) < 0:
-            best = f
-    return best
+    return min(later, key=functools.cmp_to_key(compare_versions), default='')
 
 
 def finding(package, record):
@@ -230,7 +217,7 @@ def check(packages, post=_post, get=_get):
     for vid in ids[:MAX_DETAILS]:
         try:
             record = get(OSV_VULN + vid)
-        except (OSError, ValueError, netutil.HttpError) as e:
+        except (OSError, ValueError) as e:
             notes.append('Could not read %s from osv.dev (%s).' % (vid, e))
             continue
         if isinstance(record, dict) and _text(record.get('id')) == vid:
@@ -248,22 +235,20 @@ def check(packages, post=_post, get=_get):
             if key not in kept or (kept[key]['severity'] == 'Unknown' and f['severity'] != 'Unknown'):
                 kept[key] = f
         findings += kept.values()
-    order = {'Critical': 0, 'High': 1, 'Medium': 2, 'Low': 3, 'Unknown': 4}
-    findings.sort(key=lambda f: (order.get(f['severity'], 9), f['package'], f['id']))
+    findings.sort(key=lambda f: (SEVERITY_ORDER.get(f['severity'], 9), f['package'], f['id']))
     return {'checked': len(packages), 'findings': findings, 'notes': notes}
 
 
 def by_package(findings):
     """One summary per package: advisories, worst severity and the lowest named fix
     that is outside every advisory's affected ranges ('' when there is none)."""
-    order = ['Critical', 'High', 'Medium', 'Low', 'Unknown']
     groups = {}
     for f in findings:
         g = groups.setdefault((f['ecosystem'], f['package'], f['version']),
                               {'ecosystem': f['ecosystem'], 'package': f['package'], 'version': f['version'],
                                'advisories': 0, 'worst': 'Unknown', 'update_to': '', 'ranges': []})
         g['advisories'] += 1
-        if order.index(f['severity']) < order.index(g['worst']):
+        if SEVERITY_ORDER.get(f['severity'], 9) < SEVERITY_ORDER[g['worst']]:
             g['worst'] = f['severity']
         g['ranges'].append(f.get('ranges') or [])
     for g in groups.values():
@@ -272,7 +257,7 @@ def by_package(findings):
                             key=functools.cmp_to_key(compare_versions))
         g['update_to'] = next((v for v in candidates if not any(is_affected(v, r) for r in g['ranges'])), '')
         del g['ranges']
-    return sorted(groups.values(), key=lambda g: (order.index(g['worst']), g['package']))
+    return sorted(groups.values(), key=lambda g: (SEVERITY_ORDER[g['worst']], g['package']))
 
 
 def collect():

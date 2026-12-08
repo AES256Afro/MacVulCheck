@@ -112,7 +112,7 @@ def redact(text):
         text = pattern.sub(lambda m: m.group(1) + '[removed]', text)
     home = os.path.expanduser('~')
     if home and len(home) > 3:
-        text = re.sub(re.escape(home), '~', text or '')
+        text = re.sub(re.escape(home), '~', text)
     for node in {platform.node(), platform.node().split('.')[0], _computer_name()}:
         if node and len(node) > 2:
             # Lookarounds, not \b: "Chris MacBook Pro (2)" ends in punctuation.

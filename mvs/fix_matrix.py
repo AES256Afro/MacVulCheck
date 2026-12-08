@@ -8,6 +8,7 @@ Two views of the same data:
 
 plus a shell script that carries out the plan.
 """
+import functools
 import re
 
 from . import plural
@@ -184,11 +185,7 @@ def _pinned(finding, depth):
 
 
 def _max_version(versions):
-    best = ''
-    for v in versions:
-        if not best or compare_versions(v, best) > 0:
-            best = v
-    return best
+    return max(versions, key=functools.cmp_to_key(compare_versions), default='')
 
 
 def _line_note(n, version, what, tail):
