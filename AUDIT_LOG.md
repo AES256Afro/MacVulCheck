@@ -127,6 +127,9 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | usability | 9 | 2 | 2 | 0 | no |
 | 3 | visual | 9 | 1 | 1 | 0 | no |
 | 3 | new features | 9 | 0 | 0 | 0 | yes |
+| 3 | usability | 10 | 0 | 0 | 0 | yes (cap of 10 reached; last 2 sweeps 9 and 10: one fix, one clean) |
+| 3 | visual | 10 | 0 | 0 | 0 | yes (cap of 10 reached; sweep 9 had one fix) |
+| 3 | new features | 10 | 0 | 0 | 0 | yes (retired: 3 clean in a row) |
 
 ### Stage 1 details
 
@@ -555,6 +558,14 @@ Visual #9
 - A full offline check of this Mac (kept out of the repo), read in the browser at desktop width. With the sweep 5 wording, a Mac whose autostart entries are all launch items read "24 autostart entries (24 of them launch agents and daemons)". One helper, `malware_scan.autostart_text`, now gives "24 autostart entries (all launch agents and daemons)", "3 autostart entries (1 of them ...)" or "no autostart entries" for the CLI and the report. Test `test_autostart_text`.
 
 New features #9: clean. This Mac's fix script read top to bottom: each program says why it is not a Homebrew update, how to do it by hand, how many CVEs have no exact fixed version, and when the fix is only on a newer release line.
+
+Usability #10: clean. The CLI's `-v` output on the demo: the products line, the severity line and one row per product with its target version, then the report paths with a hint on the fix script.
+
+Visual #10: clean. The HTML report in dark mode at 1280x800 (earlier sweeps used light mode): cards, severity tags, the "exploited" marker, links and the matrix filter all keep their contrast.
+
+New features #10: clean. The CSV has priority, CVE, severity, CVSS, KEV, product, installed version, vulnerable range, fixed version, confidence, action, date and both links, with a byte-order mark so Excel reads it as UTF-8. New features retired (sweeps 8 to 10 clean).
+
+Usability and visual stop at the cap of 10 sweeps: each found a last real issue in sweep 9 (Return on list rows and the stale-data wording; the autostart line), both fixed and tested, and sweep 10 was clean.
 
 ## Plan and milestones
 
