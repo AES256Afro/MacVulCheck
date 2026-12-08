@@ -95,8 +95,11 @@ def _computer_name():
 _VALUE = r'(?:"[^"\n]{1,200}"?|\'[^\'\n]{1,200}\'?|[^\s"\'&;]{4,})'
 _KEY_WORDS = r'(?:api[_-]?key|access[_-]?key|token|secret|password|passwd|pwd|signature|credential)'
 _SECRETS = [re.compile(p) for p in (
-    r'(?i)((?:authorization|proxy-authorization):[ \t]*(?:(?:bearer|basic|token)[ \t]+)?)' + _VALUE,
-    r'(?i)(cookie:[ \t]*)[^\n"\']+',
+    r'(?i)((?:proxy-)?authorization:[ \t]*(?:bearer|basic|token|digest)[ \t]+)' + _VALUE,
+    # Without a scheme word, the colon rule below: CVE text says "Missing authorization: attackers".
+    r'(?i)((?:proxy-)?authorization:[ \t]*)(?:"[^"\n]{1,200}"?|\'[^\'\n]{1,200}\'?|(?=[^\s"\'&;]{0,200}\d)[^\s"\'&;]{4,})',
+    # Only name=value pairs: CVE text says "the Set-Cookie: header".
+    r'(?i)((?:set-)?cookie:[ \t]*)(?=[^\s=;"\']{1,100}=)[^\n"\']+',
     r'(?i)(\b\w{0,40}' + _KEY_WORDS + r'\w{0,40}["\']?[ \t]*=[ \t]*)' + _VALUE,
     # After a colon only a quoted value or one with a digit: CVE text says "token: validation",
     # and C++ names have "Tokenizer::parseError".
@@ -117,7 +120,7 @@ _SECRETS = [re.compile(p) for p in (
     r'|glpat-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{35})',
 )]
 # Another account's folder names that person.
-_OTHER_HOME = re.compile(r'/Users/(?!Shared(?:/|\b))[^/\s"\']+')
+_OTHER_HOME = re.compile(r'(?i)/Users/(?!Shared(?:/|\b))[^/\s"\']+')
 
 
 def redact(text):

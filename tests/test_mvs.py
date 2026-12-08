@@ -1271,7 +1271,11 @@ class CommandLine(unittest.TestCase):
                            ('Tokenizer::parseError and password reset token: validation',
                             'Tokenizer::parseError and password reset token: validation'),
                            ('/usr/local/bin/tokend: started', '/usr/local/bin/tokend: started'),
-                           ('api_key: sk123456789', 'api_key: [removed]')):
+                           ('api_key: sk123456789', 'api_key: [removed]'),
+                           ('the Set-Cookie: header. Missing authorization: attackers win',
+                            'the Set-Cookie: header. Missing authorization: attackers win'),
+                           ('Authorization: Basic dXNlcjpwYXNz', 'Authorization: Basic [removed]'),
+                           ('/users/bob/q', '/Users/someone/q')):
             self.assertEqual(ai.redact(text), want)
         home = os.path.expanduser('~')
         self.assertEqual(ai.redact(home.upper().replace('/USERS', '/Users') + '/a'), '~/a')
@@ -1389,6 +1393,8 @@ class CommandLine(unittest.TestCase):
         self.assertEqual((late['ranges'], packages.by_package([late])[0]['update_to']), ([['1.0', '2.0', '']], '2.0'))
         limited = packages.finding(pkg, record('M', [{'introduced': '1.0'}, {'limit': '1.8'}]))
         self.assertEqual(packages.by_package([late, limited])[0]['update_to'], '2.0')
+        endless = packages.finding(pkg, record('N', [{'introduced': '1.0'}, {'limit': '*'}]))
+        self.assertEqual(endless['ranges'], [['1.0', '', '']])
         listed = packages.finding(pkg, {'id': 'V', 'affected': [{'package': {'ecosystem': 'PyPI', 'name': 'foo'},
                                                                  'versions': ['1.2.0', '1.3.0']}]})
         self.assertEqual(packages.by_package([b, listed])[0]['update_to'], '')

@@ -241,13 +241,15 @@ class App:
         root.protocol('WM_DELETE_WINDOW', self.on_close)
         self._bind_keys()
         self.refresh_database_label()
-        self.from_disk = False
+        # Why Run is refused for the result on screen, or '' when its commands are for this Mac.
+        self.run_refusal = ''
         last = latest_report()
         if last:
             self.show_result(last[1], self._paths_for(last[0]))
             # Commands shown from a file on disk are not run: anything that can write
             # the reports folder could have changed them.
-            self.from_disk = True
+            self.run_refusal = ('This is the last check, read back from its report file. Press Run check '
+                                'first: commands run only from a check made in this window.')
             self.status.set('Showing the last check, from %s.' % last[1]['meta'].get('generated', '?'))
         else:
             self.status.set('No check has run yet. Choose what to check and press Run check.')
@@ -712,7 +714,8 @@ class App:
                                  % (value or 'This Mac cannot be checked.'))
             return
         self.show_result(value['result'], value['paths'])
-        self.from_disk = False
+        self.run_refusal = ('This result is from sample data, not this Mac, so its commands are not run here.'
+                            if (value['result'].get('meta') or {}).get('mode_note') else '')
         self.tabs.select(self.summary_tab)
         took = took_text(time.monotonic() - self.started)
         self.status.set('Done in %s. Reports saved in %s' % (took, os.path.dirname(value['paths']['html'])))
@@ -867,9 +870,8 @@ class App:
 
     def run_action(self, title, action):
         """Show exactly what will run, then start it in a Terminal window."""
-        if self.from_disk:
-            messagebox.showinfo('Run: %s' % title, 'This is the last check, read back from its report file. '
-                                'Press Run check first: commands run only from a check made in this window.')
+        if self.run_refusal:
+            messagebox.showinfo('Run: %s' % title, self.run_refusal)
             return
         steps = action['run']
         if len(steps) == 1:

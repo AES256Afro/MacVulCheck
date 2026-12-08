@@ -143,6 +143,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 5 | bugs | 3 | 5 | 5 | 0 | no |
 | 5 | security | 3 | 5 | 5 | 0 | no |
 | 5 | code quality | 3 | 9 | 9 | 0 | no |
+| 5 | bugs | 4 | 4 | 4 | 0 | no |
 
 ### Stage 1 details
 
@@ -639,6 +640,12 @@ Code quality #3 (independent review of the sweep 2 and 3 changes; demo report, J
 - `netutil._open` turned only HTTP error statuses into the OSError family; a connection dropped in the status line raised `http.client.HTTPException`, which is why `run_packages` listed it. One `_cut_short_as_oserror` wraps the open, the read and the gunzip; `run_packages` no longer needs the extra name. The opener is built once. In `test_http_post_json`.
 - The `=` and `:` credential patterns had their own keyword lists and disagreed (`credential: "x1"` passed); one `_KEY_WORDS`.
 - `functools.cmp_to_key(compare_versions)` built in four places (once per sort key call): `versioncmp.version_key`. `affected_ranges` ran twice per finding; `fixed_version` now takes the ranges. `fix_matrix.SEVERITY_RANK` was a second severity table; `severity_rank` derives from `SEVERITY_ORDER`. `plan_action` looped over a one-item list and its docstring still said "named in the steps".
+
+Bugs #4 (independent review of the sweep 3 changes and the rest; reproductions run on a clean `git archive` copy)
+- The demo's fix plan names real Homebrew packages (git, openssl@3, Firefox), and after "Try it on sample data" its Run buttons would upgrade them on this Mac: the gate only refused reports read from disk. `gui.run_refusal` now holds the reason Run is refused, set for a report read back from disk and for any result with a mode note (the demo, a snapshot of another Mac). In the window test, which errors on the old code.
+- Redaction cut ordinary CVE text: "the Set-Cookie: header ..." lost the rest of the line and "Missing authorization: attackers" lost a word, in the CVE descriptions Explain sends. A Cookie header is masked only when it holds `name=value`, and an Authorization value only after a scheme word (Basic, Bearer, Token, Digest) or when it is quoted or holds a digit. `/users/name` in lower case is now treated like `/Users/name`. In `test_redact_removes_credentials`.
+- An OSV `limit: "*"` event (the schema's "no limit") was read as a fix named `*`. Skipped now. In `test_packages_update_clears_every_range`.
+- Not changed: "credentials= option" loses the word after `=`; an `=` right after a credential word is rare in prose, and loosening it would let `password= hunter2` through.
 
 ## Stage 4: midpoint review
 

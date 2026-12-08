@@ -53,17 +53,19 @@ class Window(unittest.TestCase):
                       if 'group' in app.plan_tree.item(i, 'tags')]
             self.assertTrue(groups)
             self.assertTrue(all(any(g.startswith(s) for s in gui.SHORT_GROUPS.values()) for g in groups))
+            # The demo plans real Homebrew names; its Run buttons must not update this Mac.
+            self.assertIn('sample data', app.run_refusal)
             # Commands from a report read back from disk are not run; a live result shows them in full.
             long_step = {'run': [('a', 'brew upgrade a'), ('b', 'sudo defaults write x ' + 'y' * 80 + '; curl z')],
                          'admin': True, 'caution': ''}
             with mock.patch.object(gui.messagebox, 'showinfo') as info, \
                     mock.patch.object(gui.messagebox, 'askokcancel', return_value=False) as ask, \
                     mock.patch.object(gui.actions, 'run_in_terminal') as run:
-                app.from_disk = True
+                app.run_refusal = 'read back from disk'
                 app.run_action('x', long_step)
                 info.assert_called_once()
                 ask.assert_not_called()
-                app.from_disk = False
+                app.run_refusal = ''
                 app.run_action('x', long_step)
                 self.assertIn('; curl z', ask.call_args[0][1])
                 run.assert_not_called()

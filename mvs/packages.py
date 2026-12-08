@@ -177,7 +177,9 @@ def affected_ranges(record, package):
             if r.get('type') == 'GIT':
                 continue
             current = None
-            events = [e for e in _dicts(r.get('events')) if any(_text(e.get(k)) for k in _BOUNDS)]
+            # limit "*" is the schema's way of saying no limit.
+            events = [e for e in _dicts(r.get('events')) if any(_text(e.get(k)) for k in _BOUNDS)
+                      and e.get('limit') != '*']
             for e in sorted(events, key=_event_key):
                 if _text(e.get('introduced')):
                     if current:
