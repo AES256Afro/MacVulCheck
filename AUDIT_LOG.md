@@ -103,6 +103,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | usability | 3 | 1 | 1 | 0 | no |
 | 3 | quality of life | 3 | 0 | 0 | 0 | yes (retired: 3 clean in a row) |
 | 3 | optimization | 3 | 1 | 1 | 0 | no |
+| 3 | new features | 4 | 1 | 1 | 0 | no |
 
 ### Stage 1 details
 
@@ -455,6 +456,9 @@ Quality of life #3: clean. Other findings and AI help tabs on the demo at 1060x7
 
 Optimization #3
 - Timed the other checks on this Mac, outside the sandbox: virus 1.5 s warm (3.7 s on a cold log cache), nearly all of it the 30-day `log show` query for XProtect Remediator, which cannot be cut from here; settings 0.25 s; malware 0.87 s, of which 0.72 s was `resolve_signatures` running codesign for 15 programs one after the other. Those checks now run in a pool of 8 threads: the malware check takes 0.33 to 0.5 s with the same 5 findings.
+
+New features #4
+- The two "possible matches by name" left on this Mac were both about another kind of product: an "Authenticator" browser extension and the ProtonMail web client, matched to Mac apps of the same name. For apps matched by name only, a record whose first sentence says it is about a browser extension, web client, WordPress plugin, language package or library, or a phone app is now skipped, unless the same sentence names a desktop or Mac app ("the desktop app and browser extension before X"). Database-wide the rule covers 9,976 records, almost all WordPress plugins; mapped products are not affected. Test `test_name_match_skips_records_about_another_kind_of_product` (fails on the old code).
 
 ## Plan and milestones
 

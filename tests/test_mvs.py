@@ -491,6 +491,16 @@ class Matching(unittest.TestCase):
                 aff_cve('CVE-LE', 'gitleaks', 'gitleaks', [{'v': '0', 'status': 'affected', 'le': '8.30.1'}])]
         self.assertEqual(ids(match(cves, inv(mapped))), ['CVE-LE'])
 
+    def test_name_match_skips_records_about_another_kind_of_product(self):
+        cves = [aff_cve('CVE-EXT', 'authenticator', 'authenticator', [{'v': '0', 'status': 'affected', 'lt': '8.0.0'}]),
+                aff_cve('CVE-APP', 'authenticator', 'authenticator', [{'v': '0', 'status': 'affected', 'lt': '8.0.0'}]),
+                aff_cve('CVE-BOTH', 'authenticator', 'authenticator', [{'v': '0', 'status': 'affected', 'lt': '8.0.0'}])]
+        cves[0]['desc'] = 'Authenticator is a browser extension that generates codes. More text.'
+        cves[1]['desc'] = 'Authenticator before 8.0.0 stores codes in plain text.'
+        cves[2]['desc'] = 'The Authenticator desktop app and browser extension before 8.0.0 leak codes.'
+        r = match(cves, inv(app('Authenticator', '1.4.5')))
+        self.assertEqual(sorted(f['cve_id'] for f in r['findings']), ['CVE-APP', 'CVE-BOTH'])
+
     def test_firefox_esr_is_kept_apart(self):
         cves = [cfg_cve('CVE-R', ('cpe:2.3:a:mozilla:firefox:*:*:*:*:-:*:*:*', {'ee': '150.0'})),
                 cfg_cve('CVE-E', ('cpe:2.3:a:mozilla:firefox:*:*:*:*:esr:*:*:*', {'ee': '140.9'}))]

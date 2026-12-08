@@ -490,6 +490,30 @@ _DESC_ALSO_MAC = re.compile(r'\b(?:mac ?os|os ?x|darwin|macintosh|mac|unix|posix
                             r'other platforms|multiple platforms|cross-platform|non-Windows)\b', re.I)
 
 
+# A record about a browser extension, web client or library cannot be about an
+# installed Mac app of the same name. Used only for matches made by name.
+_DESC_OTHER_KIND = re.compile(r'\b(?:browser extension|(?:chrome|firefox|edge|safari) (?:extension|add-on)|'
+                              r'web client|wordpress plugin|plugin for wordpress|npm package|'
+                              r'(?:python|node\.js|php|ruby|go|rust|java) (?:package|library|module)|'
+                              r'android app(?:lication)?|ios app(?:lication)?)\b', re.I)
+
+
+def _first_sentence(desc):
+    m = re.match(r'(.+?\.)(?:\s|$)', desc or '')
+    return m.group(1) if m else ''
+
+
+_DESC_ALSO_DESKTOP = re.compile(r'\b(?:desktop|mac ?os|os ?x|macintosh|for mac|electron)\b', re.I)
+
+
+def other_kind_only(desc):
+    """True when a CVE's first sentence says it is about a browser extension,
+    web client, library or phone app ("Authenticator is a browser extension"),
+    and names no desktop or Mac app beside it."""
+    first = _first_sentence(desc)
+    return bool(_DESC_OTHER_KIND.search(first)) and not _DESC_ALSO_DESKTOP.search(first)
+
+
 def other_os_only(desc):
     """True when a CVE's first sentence ties it to another operating system:
     "... in Google Chrome on Windows prior to 156 ...".
@@ -497,10 +521,7 @@ def other_os_only(desc):
     Only a complete first sentence counts: descriptions are cut at
     cve_fetcher.DESC_MAX_CHARS, and a cut list could have gone on to name macOS.
     """
-    m = re.match(r'(.+?\.)(?:\s|$)', desc or '')
-    if not m:
-        return False
-    first = m.group(1)
+    first = _first_sentence(desc)
     return bool(_DESC_OTHER_OS.search(first)) and not _DESC_ALSO_MAC.search(first)
 
 
@@ -883,6 +904,9 @@ class Matcher:
         for cve in cves:
             if other_os_only(cve.get('desc')):
                 row['other_os'] = row.get('other_os', 0) + 1
+                continue
+            if target['confidence'] == 'name' and (target['item'].get('source') or 'app') in ('app', 'mas') \
+                    and other_kind_only(cve.get('desc')):
                 continue
             hit = (self._eval_configs(cve, target) if cve.get('configs')
                    else self._eval_affected(cve, target))
