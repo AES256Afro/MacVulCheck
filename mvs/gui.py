@@ -4,7 +4,6 @@ The window only collects choices and shows results. Every check is the same
 code the command line runs: macvulnscan.execute(), on a worker thread, with
 its progress lines sent to the window instead of a console.
 """
-import glob
 import json
 import os
 import platform
@@ -89,8 +88,7 @@ def save_choices(data_dir, choices):
 
 def latest_report():
     """The newest JSON report in the reports folder, or None."""
-    files = sorted(glob.glob(os.path.join(REPORTS, 'report-*.json')))
-    for path in reversed(files):
+    for path in report.report_files(REPORTS):
         try:
             with open(path, 'r', encoding='utf-8') as f:
                 return path, json.load(f)

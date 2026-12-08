@@ -24,10 +24,12 @@ PROVIDER_LABELS = (('local', 'Local (LM Studio, Ollama)'),
 DEFAULT_URLS = {'local': ai.LOCAL_SERVERS[0][1], 'openai': 'https://api.openai.com', 'anthropic': ''}
 PRIVACY = {
     'local': 'Requests go only to the address above. With LM Studio or Ollama on this Mac nothing leaves it.',
-    'openai': 'Program names, versions, publishers and CVE text are sent to the address above. Your home '
-              'folder and the Mac\'s name are removed first; nothing else from the Mac is sent.',
-    'anthropic': 'Program names, versions, publishers and CVE text are sent to the Claude API. Your home '
-                 'folder and the Mac\'s name are removed first. Leave the key empty to use ANTHROPIC_API_KEY '
+    'openai': 'Program names, versions, publishers and CVE text are sent to the address above; Explain '
+              'also sends the finding\'s details (paths, command lines). Your home folder, the Mac\'s name '
+              'and anything shaped like a password or token are removed first.',
+    'anthropic': 'Program names, versions, publishers and CVE text are sent to the Claude API; Explain also '
+                 'sends the finding\'s details (paths, command lines). Your home folder, the Mac\'s name and '
+                 'anything shaped like a password or token are removed first. Leave the key empty to use ANTHROPIC_API_KEY '
                  'or a profile from "ant auth login".',
 }
 

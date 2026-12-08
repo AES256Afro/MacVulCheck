@@ -363,7 +363,7 @@ def execute(args):
 
     os.makedirs(args.out, exist_ok=True)
     result['meta']['since_last'] = report.compare_with_previous(args.out, result)
-    stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
+    stamp = report.unused_stamp(args.out, datetime.now().strftime('%Y%m%d-%H%M%S'))
     paths = {k: os.path.join(args.out, 'report-%s.%s' % (stamp, k)) for k in ('html', 'json', 'csv')}
     report.write_html(paths['html'], result)
     report.write_json(paths['json'], result)

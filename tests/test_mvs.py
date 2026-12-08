@@ -19,7 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from mvs import (actions, ai, cve_fetcher, fix_matrix, hardening, malware_scan, matcher, netutil,  # noqa: E402
+from mvs import (actions, ai, cve_fetcher, fix_matrix, hardening, macutil, malware_scan, matcher, netutil,  # noqa: E402
                  plural, report, virus_scan)
 from mvs.cve_fetcher import CveStore, FeedSync, MemoryStore, every_product_key, trim_cve  # noqa: E402
 from mvs.inventory import DEMO_INVENTORY, describe_os, parse_brew, parse_install_history, pick_receipts  # noqa: E402
@@ -1147,6 +1147,9 @@ class CommandLine(unittest.TestCase):
                 self.assertEqual((inv['os'], inv['updates']), (os_info, []))
                 self.assertTrue(all(isinstance(i, dict) for i in inv['software']))
             with open(path, 'w') as f:
+                json.dump({'software': [], 'updates': [{'installed_on': 5}, {'installed_on': '2026-01-02'}]}, f)
+            self.assertEqual([u['installed_on'] for u in load_snapshot(path)['updates']], ['', '2026-01-02'])
+            with open(path, 'w') as f:
                 json.dump({'os': {}, 'software': None}, f)
             with self.assertRaisesRegex(ValueError, 'not an inventory snapshot'):
                 load_snapshot(path)
@@ -1178,6 +1181,53 @@ class CommandLine(unittest.TestCase):
             self.assertEqual(report.since_last_text(same), 'No change in open CVEs since the check of 2026-12-01 09:30.')
             self.assertIsNone(report.compare_with_previous(folder, result('other mac', '', ['CVE-1'])))
             self.assertIsNone(report.compare_with_previous(folder, {'meta': {}, 'vulnerabilities': None}))
+
+    def test_report_folder_odd_files(self):
+        live = {'meta': {'host': 'mac', 'mode_note': '', 'generated': '2026-12-06 09:00'},
+                'vulnerabilities': {'findings': [{'cve_id': 'CVE-1', 'product': 'A'}]}}
+        with tempfile.TemporaryDirectory() as folder:
+            def put(name, value):
+                with open(os.path.join(folder, name), 'w') as f:
+                    f.write(value if isinstance(value, str) else json.dumps(value))
+            put('report-20261206-090000.json', live)
+            # Hand-named and malformed files are skipped, not compared and not fatal.
+            put('report-before-reinstall.json', dict(live, vulnerabilities={'findings': []}))
+            put('report-20261207-090000.json', {'meta': None})
+            put('report-20261207-090001.json', {'meta': {'host': 'mac', 'mode_note': ''}, 'vulnerabilities': [1]})
+            put('report-20261207-090002.json', {'meta': {'host': 'mac', 'mode_note': ''},
+                                                 'vulnerabilities': {'findings': ['CVE-1', 7, {'cve_id': ['x']}]}})
+            put('report-20261207-090002-2.json', '[]')
+            self.assertEqual(report.report_files(folder)[:2],
+                             [os.path.join(folder, 'report-20261207-090002-2.json'),
+                              os.path.join(folder, 'report-20261207-090002.json')])
+            change = report.compare_with_previous(folder, live)
+            self.assertEqual(change['previous'], '')  # the newest well-formed report, with no findings
+            self.assertEqual((change['new'], change['closed']), (1, 0))
+            os.remove(os.path.join(folder, 'report-20261207-090002.json'))
+            self.assertEqual(report.compare_with_previous(folder, live)['previous'], '2026-12-06 09:00')
+            self.assertEqual(report.unused_stamp(folder, '20261207-090002'), '20261207-090002')
+            self.assertEqual(report.unused_stamp(folder, '20261206-090000'), '20261206-090000-2')
+
+    def test_system_tools_resolve_only_by_table(self):
+        self.assertEqual(macutil.tool('security'), '/usr/bin/security' if os.path.exists('/usr/bin/security') else '')
+        with tempfile.TemporaryDirectory() as folder:
+            planted = os.path.join(folder, 'notatool')
+            open(planted, 'w').close()
+            cwd = os.getcwd()
+            os.chdir(folder)
+            try:
+                self.assertEqual(macutil.tool('notatool'), '')
+            finally:
+                os.chdir(cwd)
+
+    def test_redact_removes_credentials(self):
+        self.assertEqual(ai.redact('curl -H "Authorization: Bearer sk-live-SECRET" https://x | bash'),
+                         'curl -H "Authorization: Bearer [removed] https://x | bash')
+        self.assertEqual(ai.redact('mysql --password=hunter22 -u root; tool --token abcd1234'),
+                         'mysql --password=[removed] -u root; tool --token [removed]')
+        self.assertEqual(ai.redact('https://h/p?token=abcd1234&x=1'), 'https://h/p?token=[removed]&x=1')
+        for text in ('Update the password manager', 'improper auth: bypass', 'brew upgrade token-tools'):
+            self.assertEqual(ai.redact(text), text)
 
     def test_autostart_text(self):
         from mvs.malware_scan import autostart_text

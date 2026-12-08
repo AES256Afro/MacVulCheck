@@ -87,8 +87,18 @@ def _computer_name():
     return out.strip() if ok else ''
 
 
+# Command lines in malware findings can carry credentials (curl -H "Authorization: ...",
+# --password=..., token=... in a URL).
+_SECRETS = re.compile(r'(?i)(authorization:\s*(?:bearer|basic|token)?\s*|'
+                      r'(?:api[_-]?key|access[_-]?token|token|secret|password|passwd|pwd)["\']?\s*[=:]\s*|'
+                      r'--?(?:api[_-]?key|token|secret|password|passwd|pwd|auth)\s+)'
+                      r'["\']?[^\s"\'&]{4,}["\']?')
+
+
 def redact(text):
-    """Leave the user folder and the computer name out of text sent away."""
+    """Leave the user folder, the computer name and anything shaped like a credential
+    out of text sent away."""
+    text = _SECRETS.sub(lambda m: m.group(1) + '[removed]', text or '')
     home = os.path.expanduser('~')
     if home and len(home) > 3:
         text = re.sub(re.escape(home), '~', text or '')

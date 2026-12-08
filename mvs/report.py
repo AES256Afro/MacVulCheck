@@ -3,6 +3,7 @@ import csv
 import glob
 import json
 import os
+import re
 from html import escape as e
 
 from . import fix_matrix, hardening, malware_scan, plural, virus_scan
@@ -472,9 +473,34 @@ CSV_FIELDS = ['priority', 'cve_id', 'severity', 'cvss_score', 'kev', 'product', 
               'vulnerable_range', 'fixed_in', 'confidence', 'action', 'published', 'nvd_url', 'advisory']
 
 
+_REPORT_NAME = re.compile(r'^report-(\d{8}-\d{6})(?:-(\d+))?\.json$')
+
+
+def report_files(out_dir):
+    """This tool's JSON reports in out_dir, newest first. Hand-named copies such as
+    report-before-reinstall.json are left out, as they would sort above every stamp."""
+    found = []
+    for path in glob.glob(os.path.join(glob.escape(out_dir), 'report-*.json')):
+        m = _REPORT_NAME.match(os.path.basename(path))
+        if m:
+            found.append(((m.group(1), int(m.group(2) or 1)), path))
+    return [path for _key, path in sorted(found, reverse=True)]
+
+
+def unused_stamp(out_dir, stamp):
+    """stamp, or stamp-2, stamp-3... when a run in the same second already wrote it."""
+    name, n = stamp, 1
+    while os.path.exists(os.path.join(out_dir, 'report-%s.json' % name)):
+        n += 1
+        name = '%s-%d' % (stamp, n)
+    return name
+
+
 def _open_findings(result):
-    vuln = result.get('vulnerabilities') or {}
-    return {(f.get('cve_id'), f.get('product')) for f in vuln.get('findings') or []}
+    vuln = result.get('vulnerabilities')
+    findings = vuln.get('findings') if isinstance(vuln, dict) else None
+    return {(f.get('cve_id'), f.get('product')) for f in findings or []
+            if isinstance(f, dict) and isinstance(f.get('cve_id'), str) and isinstance(f.get('product'), str)}
 
 
 def compare_with_previous(out_dir, result):
@@ -485,19 +511,20 @@ def compare_with_previous(out_dir, result):
     if result.get('vulnerabilities') is None:
         return None
     meta = result['meta']
-    for path in sorted(glob.glob(os.path.join(out_dir, 'report-*.json')), reverse=True):
+    for path in report_files(out_dir):
         try:
             with open(path, encoding='utf-8') as f:
                 old = json.load(f)
-            old_meta = old['meta']
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, ValueError):
+            continue
+        old_meta = old.get('meta') if isinstance(old, dict) else None
+        if not isinstance(old_meta, dict) or not isinstance(old.get('vulnerabilities'), dict):
             continue
         # A demo or snapshot run next to a live one would show every CVE as new or gone.
-        if (old_meta.get('host'), old_meta.get('mode_note')) != (meta.get('host'), meta.get('mode_note')) \
-                or old.get('vulnerabilities') is None:
+        if (old_meta.get('host'), old_meta.get('mode_note')) != (meta.get('host'), meta.get('mode_note')):
             continue
         before, now = _open_findings(old), _open_findings(result)
-        return {'previous': old_meta.get('generated') or '', 'new': len(now - before),
+        return {'previous': str(old_meta.get('generated') or ''), 'new': len(now - before),
                 'closed': len(before - now),
                 'new_ids': sorted({cve for cve, _product in now - before})[:20]}
     return None

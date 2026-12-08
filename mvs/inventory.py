@@ -344,6 +344,9 @@ def load_snapshot(path):
     inv['software'] = [i for i in inv['software'] if isinstance(i, dict)]
     inv['updates'] = [u for u in inv.get('updates') or [] if isinstance(u, dict)] \
         if isinstance(inv.get('updates'), list) else []
+    for u in inv['updates']:
+        if not isinstance(u.get('installed_on'), str):
+            u['installed_on'] = ''
     return inv
 
 

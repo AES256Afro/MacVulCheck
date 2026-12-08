@@ -51,12 +51,15 @@ TOOLS = {
     'dscl': '/usr/bin/dscl', 'sysadminctl': '/usr/sbin/sysadminctl', 'xprotect': '/usr/bin/xprotect',
     'crontab': '/usr/bin/crontab', 'softwareupdate': '/usr/sbin/softwareupdate',
     'osascript': '/usr/bin/osascript', 'open': '/usr/bin/open', 'id': '/usr/bin/id', 'log': '/usr/bin/log',
+    'security': '/usr/bin/security',
 }
 
 
 def tool(name):
-    path = TOOLS.get(name, name)
-    return path if os.path.exists(path) else ''
+    """The absolute path of a system tool, or '' when it is unknown or missing. A name
+    outside TOOLS is never looked up on PATH or in the current folder."""
+    path = TOOLS.get(name, '')
+    return path if path and os.path.exists(path) else ''
 
 
 # "brew info" otherwise sends analytics and may update itself, which a check

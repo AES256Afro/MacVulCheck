@@ -134,6 +134,9 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | readability | 8 | 1 | 1 | 0 | no |
 | 3 | readability | 9 | 1 | 1 | 0 | no |
 | 3 | readability | 10 | 1 | 1 | 0 | no (cap of 10 reached) |
+| 5 | bugs | 1 | 5 | 5 | 0 | no |
+| 5 | security | 1 | 3 | 3 | 0 | no |
+| 5 | code quality | 1 | 1 | 1 | 0 | no |
 
 ### Stage 1 details
 
@@ -586,6 +589,17 @@ Readability #9 (ninth independent review, 1 item, fixed)
 Readability #10 (tenth independent review): clean apart from one docstring that did not say `new_ids` stops at 20 ids, now fixed. It checked the new `--schedule-plist`, `stale_note` and run comparison code against their docstrings and tests. Readability stops at the cap of 10 sweeps; the last three found 1, 1 and 1 small items, all fixed.
 
 Stage 3 closed: quality of life retired after sweep 3, optimization after sweep 6, new features after sweep 10; readability, usability and visual stopped at the 10-sweep cap with their last finds fixed.
+
+### Stage 5 details (re-audit, counters reset)
+
+Bugs #1, security #1, code quality #1 (two independent reviews, one for bugs and code quality, one for security; every finding reproduced by the reviewer and checked here by a test that fails on the old code)
+- Remembering the AI key in the keychain never worked: `security` was not in `macutil.TOOLS`, so `tool('security')` looked for a file named `security` in the current folder and the run failed with "security not found". Worse, a file of that name in the current folder would have been run with the key on its command line. `TOOLS` has `/usr/bin/security` now, and `tool()` returns '' for any name outside the table instead of a relative path (security, code quality). Tests `test_system_tools_resolve_only_by_table`. The keychain write itself is still not exercised here (M3 held).
+- A malformed `report-*.json` in the output folder (`meta` null, `vulnerabilities` a list, findings that are not objects) crashed the run after the whole check, with no report written. The comparison now skips any report whose shapes are wrong (bugs, security).
+- A hand-named copy such as `report-before-reinstall.json` sorted above every dated report, so the run compared itself with it; and a folder name with `[` broke the glob. `report.report_files` takes only `report-YYYYMMDD-HHMMSS[-N].json`, newest first, with the folder escaped; the window's "latest report" uses it too (bugs).
+- Two runs in the same second wrote the same file names and the second replaced the first. `report.unused_stamp` adds `-2`, `-3`... (bugs). Test `test_report_folder_odd_files`.
+- A snapshot whose update dates are not text (`"installed_on": 5`) crashed the matcher with a TypeError. `load_snapshot` blanks such dates (bugs). Test in `test_snapshot_shapes_are_settled`.
+- "Explain (AI)" on a malware finding sends its detail, which can hold a full command line, while the privacy text said only program names, versions, publishers and CVE text leave the Mac. `ai.redact` now also removes values shaped like credentials (an Authorization header, `--password x`, `token=...`, `api_key: ...`) and the privacy text names finding details. Plain prose such as "password manager" or "improper auth: bypass" is left alone. Test `test_redact_removes_credentials` (security).
+- Not changed: two different snapshot files with the same name are compared with each other, since the host and mode match; renaming the snapshot avoids it, and comparing OS versions as well would break the comparison across a macOS update.
 
 ## Stage 4: midpoint review
 
