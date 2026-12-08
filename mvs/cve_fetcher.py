@@ -46,6 +46,17 @@ def name_key(vendor, product):
     return norm(vendor) + ':' + norm(product)
 
 
+def every_product_key(vendor):
+    """Key that stands for every product of a vendor. Real keys never end in
+    '*', as norm() drops it; a CPE product of '-' already gives 'vendor:'."""
+    return norm(vendor) + ':*'
+
+
+def key_in(key, keys):
+    """True when key is one of keys or belongs to a vendor named with every_product_key."""
+    return key in keys or key.split(':', 1)[0] + ':*' in keys
+
+
 # ------------------------------------------------------------------ trim -----
 _SEVERITIES = {'critical': 'Critical', 'high': 'High', 'medium': 'Medium',
                'low': 'Low', 'none': 'None'}
@@ -244,7 +255,11 @@ class MemoryStore:
     def candidates(self, keys):
         found = {}
         for key in keys:
-            for cve in self.by_key.get(key, ()):
+            if key.endswith(':*'):
+                hits = [c for k, v in self.by_key.items() if k.startswith(key[:-1]) for c in v]
+            else:
+                hits = self.by_key.get(key, ())
+            for cve in hits:
                 found[cve['id']] = cve
         return list(found.values())
 
@@ -314,6 +329,13 @@ class CveStore:
     def candidates(self, keys):
         """All records that name any of the given product keys."""
         keys, found = sorted(set(keys)), {}
+        for key in [k for k in keys if k.endswith(':*')]:
+            # ';' follows ':' in ASCII, so this range is every 'vendor:...' key and uses the index.
+            rows = self.db.execute('SELECT c.n, c.data FROM idx JOIN cves c ON c.n = idx.n'
+                                   ' WHERE idx.key >= ? AND idx.key < ?', (key[:-1], key[:-2] + ';'))
+            for n, blob in rows:
+                if n not in found:
+                    found[n] = json.loads(zlib.decompress(blob).decode('utf-8'))
         for i in range(0, len(keys), 400):
             part = keys[i:i + 400]
             sql = ('SELECT c.n, c.data FROM idx JOIN cves c ON c.n = idx.n'

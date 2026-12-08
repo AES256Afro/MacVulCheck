@@ -21,7 +21,7 @@ import re
 from datetime import datetime, timedelta
 from functools import lru_cache
 
-from .cve_fetcher import name_key, norm
+from .cve_fetcher import every_product_key, key_in, name_key, norm
 from .versioncmp import compare_versions, parse_cpe as _parse_cpe, version_in_range
 
 parse_cpe = lru_cache(maxsize=65536)(_parse_cpe)
@@ -147,7 +147,9 @@ PRODUCTS = [
     P(r'^python \d+\.\d+(\.\d+\S*)? \(python\.org\)$', [('python', 'python'),
                                                     ('Python Software Foundation', 'CPython')],
       'Install the current Python {major}.{minor} from python.org.', line=2),
-    B('go', [('golang', 'go')], line=2),
+    # The Go project's own records name the package ("Go standard library" /
+    # "net/http"), and every package ships with the toolchain.
+    B('go', [('golang', 'go'), ('Go standard library', '*'), ('Go toolchain', '*')], line=2),
     B('openssl', [('openssl', 'openssl')], line=2),
     B('curl', [('haxx', 'curl'), ('curl', 'curl')]),
     B('libssh2', [('libssh2', 'libssh2')]),
@@ -841,7 +843,8 @@ class Matcher:
         version = (entry['version'](item) if entry and entry['version']
                    else item.get('version') or '').strip()
         if entry:
-            keys = {name_key(v, fill(p, version)) for v, p in entry['names']}
+            keys = {every_product_key(v) if p == '*' else name_key(v, fill(p, version))
+                    for v, p in entry['names']}
         else:
             keys = guess_keys(item)
         if not re.match(r'v?\d', version):
@@ -917,7 +920,7 @@ class Matcher:
         if tsw not in ('*', '-') and tsw not in _MAC_TARGET_SW and not tsw.startswith('mac'):
             return False, None  # the Windows, Android, iOS or npm-package namesake
         key = name_key(cpe['vendor'], cpe['product'])
-        if target['kind'] == 'app' and key in target['keys']:
+        if target['kind'] == 'app' and key_in(key, target['keys']):
             esr = cpe['sw_edition'] == 'esr'
             if esr != (key == target['esr_of']) and (esr or target['esr_of']):
                 return False, None
@@ -990,7 +993,7 @@ class Matcher:
         cleared = False
         for entry in cve.get('affected') or []:
             key = name_key(entry['vendor'], entry['product'])
-            if key not in names:
+            if not key_in(key, names):
                 continue
             # Vendor records do not mark ESR, so plain Firefox ranges would
             # flag a current ESR build; its own product name is checked instead.

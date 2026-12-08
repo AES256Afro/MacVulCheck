@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from mvs import (actions, ai, cve_fetcher, fix_matrix, hardening, malware_scan, matcher, netutil,  # noqa: E402
                  plural, report, virus_scan)
-from mvs.cve_fetcher import CveStore, FeedSync, MemoryStore, trim_cve  # noqa: E402
+from mvs.cve_fetcher import CveStore, FeedSync, MemoryStore, every_product_key, trim_cve  # noqa: E402
 from mvs.inventory import DEMO_INVENTORY, describe_os, parse_brew, parse_install_history, pick_receipts  # noqa: E402
 from mvs.matcher import Matcher, affected_status, parse_range  # noqa: E402
 from mvs.versioncmp import compare_versions, parse_cpe, version_in_range  # noqa: E402
@@ -197,6 +197,14 @@ class Store(unittest.TestCase):
         self.assertEqual(self.store.put({'id': t['id'], 'modified': 'x', 'drop': True}), 'removed')
         self.assertEqual(self.store.candidates(['7zip:7zip']), [])
         self.assertEqual(self.store.count(), 0)
+
+    def test_every_product_key_finds_the_vendor_only(self):
+        for cid, vendor in (('CVE-1', 'Go standard library'), ('CVE-2', 'Go standard libraryx')):
+            self.store.put(aff_cve(cid, vendor, 'net/http', [{'v': '0', 'status': 'affected', 'lt': '1.2'}]))
+        key = every_product_key('Go standard library')
+        for store in (self.store, MemoryStore([aff_cve('CVE-1', 'Go standard library', 'net/http', []),
+                                               aff_cve('CVE-2', 'Go standard libraryx', 'net/http', [])])):
+            self.assertEqual([c['id'] for c in store.candidates([key])], ['CVE-1'])
 
     def test_import_checks_the_checksum(self):
         path, sha = self._feed([RAW])
@@ -455,6 +463,16 @@ class Matching(unittest.TestCase):
         self.assertEqual(r['other_os'], 1)
         self.assertTrue(matcher.other_os_only('Spoofing issue in the Downloads component in Firefox for Android. '
                                               'This vulnerability was fixed in Firefox 159.'))
+
+    def test_go_package_records_match_the_toolchain(self):
+        cves = [aff_cve('CVE-HTTP', 'Go standard library', 'net/http',
+                        [{'v': '0', 'status': 'affected', 'lt': '1.26.5'}]),
+                aff_cve('CVE-CMD', 'Go toolchain', 'cmd/go', [{'v': '0', 'status': 'affected', 'lt': '1.26.5'}]),
+                aff_cve('CVE-OLD', 'Go standard library', 'net/http',
+                        [{'v': '0', 'status': 'affected', 'lt': '1.20.1'}]),
+                aff_cve('CVE-X', 'golang', 'crypto', [{'v': '0', 'status': 'affected', 'lt': '9.0'}])]
+        go = {'name': 'go', 'version': '1.26.1', 'publisher': 'Homebrew', 'source': 'brew', 'brew': 'go', 'path': ''}
+        self.assertEqual(ids(match(cves, inv(go))), ['CVE-CMD', 'CVE-HTTP'])
 
     def test_firefox_esr_is_kept_apart(self):
         cves = [cfg_cve('CVE-R', ('cpe:2.3:a:mozilla:firefox:*:*:*:*:-:*:*:*', {'ee': '150.0'})),

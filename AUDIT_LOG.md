@@ -91,6 +91,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | usability | 1 | 1 | 1 | 0 | no |
 | 3 | quality of life | 1 | 0 | 0 | 0 | yes |
 | 3 | readability | 1 | 10 | 10 | 0 | no |
+| 3 | new features | 2 | 1 | 1 | 0 | no |
 
 ### Stage 1 details
 
@@ -310,7 +311,7 @@ Bugs #9 (regression review of every code change in Stage 2; version ordering che
 Bugs #10 (end to end: a real offline check of this Mac outside the sandbox, results kept out of the repo, every odd result traced to its CVE record)
 - Go 1.27.4 was "confirmed" vulnerable to CVE-2024-24787 (fixed in 1.22.3). The record holds two entries: the Go project's own (default unaffected, affected below 1.22.3) and an enrichment entry listing 1.21.0 and 1.22 as affected with default "affected". The second won. Now a verdict that rests only on a record's default is labelled "likely", and it is dropped when another entry for the product clears the version. Test `test_default_affected_is_a_guess`. On this Mac's snapshot the only change was that finding.
 - Checked and left: Python 3.14.7 told to go to 3.16.0 is what PSF's records say until backport ranges are added; libssh2 "after 1.11.1" is NVD's open range; Firefox counts were checked in Stage 1.
-- For Stage 3: the Go project names packages (`Go toolchain / cmd/go`, `Go standard library / net/http`), which the `go` map entry does not cover; some CVEs say "On Windows" only in the description and still match.
+- For Stage 3 (done, new features #2): the Go project names packages (`Go toolchain / cmd/go`, `Go standard library / net/http`), which the `go` map entry does not cover; some CVEs say "On Windows" only in the description and still match.
 
 Bugs #11 (the real report and fix script read line by line, plus an independent review of the data passed between modules, with real runs for each `--skip` combination and hand-made snapshots)
 - The real report told `python@3.15` "update to 3.16.0" with `brew upgrade python@3.15`, which stays on 3.15. Installs pinned to a release line (a versioned formula, or a python.org install named for its line) now get "the current release" as the target, and the newer line as a planned move, with `brew install python@3.16` for formulae. The note also goes into the fix script next to brew and Software Update commands. Test `test_versioned_formula_is_not_told_to_jump_lines`.
@@ -397,6 +398,9 @@ Readability #1 (independent review, 10 items, all applied; behaviour unchanged: 
 - `Matcher.run` docstring lists `unversioned` and `other_os`; `_eval_configs` names `node_ok` and `best_hit`.
 - `inventory.parse_brew` docstring describes the real cask values; loop names `cask` and `formula`.
 - The CLI's fix-script call reads `vuln['plan'] if vuln is not None else None`.
+
+New features #2
+- The Go project's own CVE records name the package, not Go: vendor "Go standard library" or "Go toolchain", product "net/http", "crypto/tls", "cmd/go" (28 products, 82 records). 67 of them were never compared, as only `golang:go` was mapped. A product map entry can now name every product of a vendor (`('Go standard library', '*')`, key `vendor:*`); both stores look these up by key prefix (SQLite through the index with a `>= 'v:' AND < 'v;'` range). Go now sees 239 records instead of 172. Go 1.24.0 goes from 44 to 87 findings and 1.27.0 from 1 to 26; a read of the 26 found every range on the 1.27 line with a later fixed release. The real ranges also clear CVE-2024-24787 (fixed in 1.22.3), which a loose "golang go 1.22" entry had flagged on 1.27.4: on this Mac's snapshot that false positive is the only change. `golang:crypto`/`net` (the x/ modules, versioned apart) stay out. Tests `test_go_package_records_match_the_toolchain`, `test_every_product_key_finds_the_vendor_only` (the first fails on the old code).
 
 ## Plan and milestones
 
