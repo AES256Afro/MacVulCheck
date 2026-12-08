@@ -104,6 +104,9 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | quality of life | 3 | 0 | 0 | 0 | yes (retired: 3 clean in a row) |
 | 3 | optimization | 3 | 1 | 1 | 0 | no |
 | 3 | new features | 4 | 1 | 1 | 0 | no |
+| 3 | optimization | 4 | 0 | 0 | 0 | yes |
+| 3 | visual | 4 | 0 | 0 | 0 | yes |
+| 3 | usability | 4 | 0 | 0 | 0 | yes |
 
 ### Stage 1 details
 
@@ -459,6 +462,10 @@ Optimization #3
 
 New features #4
 - The two "possible matches by name" left on this Mac were both about another kind of product: an "Authenticator" browser extension and the ProtonMail web client, matched to Mac apps of the same name. For apps matched by name only, a record whose first sentence says it is about a browser extension, web client, WordPress plugin, language package or library, or a phone app is now skipped, unless the same sentence names a desktop or Mac app ("the desktop app and browser extension before X"). Database-wide the rule covers 9,976 records, almost all WordPress plugins; mapped products are not affected. Test `test_name_match_skips_records_about_another_kind_of_product` (fails on the old code).
+
+Optimization #4: clean. The software check on this Mac's snapshot now takes 0.7 s. Records decoded for more than one program: 1,178 of 22,990 (5 %), so a decode cache would gain little; CPE parsing and version tokens are already cached.
+
+Visual #4 and usability #4: clean. A full offline check of this Mac (kept out of the repo) read top to bottom in the HTML report: the four cards, "Do these first", the matrix rows with "likely" and pre-release wording, the Virus scan, Malware scan and Suggested system changes sections with their copy buttons, Coverage and Limits.
 
 ## Plan and milestones
 
