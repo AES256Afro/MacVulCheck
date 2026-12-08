@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 2
-Current category / sweep: code quality #3
+Current category / sweep: code quality #4
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -62,6 +62,9 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 2 | code quality | 2 | 0 | 0 | 0 | yes |
 | 2 | bugs | 2 | 3 | 3 | 0 | no |
 | 2 | security | 2 | 0 | 0 | 0 | yes |
+| 2 | code quality | 3 | 0 | 0 | 0 | yes |
+| 2 | bugs | 3 | 1 | 1 | 0 | no |
+| 2 | security | 3 | 0 | 0 | 0 | yes |
 
 ### Stage 1 details
 
@@ -230,6 +233,13 @@ Bugs #2
 - When the keychain refused an AI API key with "Remember" ticked, nothing was said, and the next start came up without the key. The status bar now says the key is used for now but not remembered.
 
 Security #2: clean (saved AI mappings carry no update text and only database keys; the AI key is never written to the settings file in plain text; VirusTotal gets hashes only; every download URL is fixed https).
+
+Code quality #3: clean.
+
+Bugs #3
+- On the first days of a year NVD may not yet publish that year's feed. Its `.meta` returned 404, the whole sync failed, and so the small "modified" feed with every recent change was never read. A 404 for the current year's feed is now logged and skipped. Test `test_new_year_feed_not_published_yet`.
+
+Security #3: clean (report links: only http(s) URLs become links, tested; HTML escaping tested with script tags in every field; downloads are checked against NVD's published SHA-256 and rolled back on mismatch).
 
 ## Plan and milestones
 

@@ -437,7 +437,14 @@ class FeedSync:
         # every change, so the yearly files need no second look.
         if force or missing or now - oldest_check > (MODIFIED_FEED_DAYS - 1) * 86400:
             for year in years:
-                self._sync_feed(year, have.get(year), force, summary)
+                try:
+                    self._sync_feed(year, have.get(year), force, summary)
+                except netutil.HttpError as e:
+                    # In early January NVD may not have the new year's file yet; the
+                    # "modified" feed below still carries every recent change.
+                    if e.code != 404 or year != years[-1]:
+                        raise
+                    self.log('  feed %s: not published yet' % year)
         self._sync_feed('modified', have.get('modified'), force, summary)
         return summary
 

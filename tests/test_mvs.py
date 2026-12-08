@@ -201,6 +201,33 @@ class Store(unittest.TestCase):
             cve_fetcher.netutil.http_get_text, cve_fetcher.netutil.http_download = old
 
 
+    def test_new_year_feed_not_published_yet(self):
+        path, sha = self._feed([RAW])
+        with open(path, 'rb') as f:
+            body = f.read()
+        year = date.today().year
+        fetched = []
+
+        def fake_meta(url, timeout=60):
+            if str(year) in url:
+                raise cve_fetcher.netutil.HttpError(404)
+            return 'gzSize:%d\nsha256:%s\n' % (len(body), sha.upper())
+
+        def fake_download(url, dest, timeout=120, progress=None):
+            fetched.append(url.rsplit('-', 1)[-1])
+            with open(dest, 'wb') as f:
+                f.write(body)
+            return dest
+
+        old = cve_fetcher.netutil.http_get_text, cve_fetcher.netutil.http_download
+        cve_fetcher.netutil.http_get_text, cve_fetcher.netutil.http_download = fake_meta, fake_download
+        try:
+            FeedSync(self.store, self.dir.name).sync(since_year=year)
+            self.assertEqual(fetched, ['modified.json.gz'])
+        finally:
+            cve_fetcher.netutil.http_get_text, cve_fetcher.netutil.http_download = old
+
+
 class VendorRanges(unittest.TestCase):
     def status(self, version, versions, default=''):
         entry = {'vendor': 'v', 'product': 'p', 'versions': versions}
