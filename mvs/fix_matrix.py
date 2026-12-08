@@ -64,6 +64,10 @@ def priority(f):
     return {4: 'Now', 3: 'Soon', 2: 'Planned'}.get(severity_rank(f.get('severity')), 'Low')
 
 
+# "a2" and "b1" need their number: OpenSSL's 1.1.1b is a release.
+_PRE_RELEASE = re.compile(r'^v?(\d+(?:\.\d+)*)[-.]?(?:(?:a|b)\d+|(?:rc|alpha|beta|pre)[.-]?\d*)$', re.I)
+
+
 def action_for(f):
     fixed = f.get('fixed_in') or ''
     what = 'macOS' if f.get('component') == 'os' else f.get('product') or 'the product'
@@ -73,7 +77,13 @@ def action_for(f):
         else:
             text = 'Install the latest macOS update from Software Update.'
     elif fixed and f.get('fix_exact'):
-        text = 'Update %s to %s or later.' % (what, fixed)
+        release = _PRE_RELEASE.match(fixed)
+        if release:
+            # "Update Python to 3.16.0a2" would point people at an alpha.
+            text = 'Update %s to %s or later (the fix first shipped in pre-release %s).' % (
+                what, release.group(1), fixed)
+        else:
+            text = 'Update %s to %s or later.' % (what, fixed)
     elif fixed:
         text = 'Update %s to a version %s.' % (what, fixed.replace('after', 'newer than'))
     else:

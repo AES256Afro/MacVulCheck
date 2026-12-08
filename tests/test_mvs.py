@@ -621,6 +621,13 @@ class FixPlan(unittest.TestCase):
         found = match(cves, inv(app('python', '3.15.2', source='brew', brew='python')))['findings']
         self.assertEqual(fix_matrix.build_plan(found)[0]['target_version'], '3.16.0')
 
+    def test_pre_release_fix_points_at_the_release(self):
+        act = lambda v: fix_matrix.action_for({'fixed_in': v, 'fix_exact': True, 'product': 'Python'})
+        self.assertEqual(act('3.16.0a2'), 'Update Python to 3.16.0 or later (the fix first shipped in '
+                                          'pre-release 3.16.0a2).')
+        self.assertIn('to 1.24.0 or later', act('1.24.0-rc.2'))
+        self.assertEqual(act('1.1.1b'), 'Update Python to 1.1.1b or later.')  # OpenSSL-style release letter
+
     def test_macos_fix_in_a_later_major_is_noted(self):
         cves = [cfg_cve('CVE-M1', ('cpe:2.3:o:apple:macos:*:*:*:*:*:*:*:*', {'ee': '26.1'})),
                 cfg_cve('CVE-M2', ('cpe:2.3:o:apple:macos:*:*:*:*:*:*:*:*', {'si': '15.0', 'ee': '15.7'}))]

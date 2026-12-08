@@ -94,6 +94,9 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | new features | 2 | 1 | 1 | 0 | no |
 | 3 | readability | 2 | 10 | 10 | 0 | no |
 | 3 | optimization | 2 | 2 | 2 | 0 | no |
+| 3 | usability | 2 | 1 | 1 | 0 | no |
+| 3 | visual | 2 | 0 | 0 | 0 | yes |
+| 3 | quality of life | 2 | 0 | 0 | 0 | yes |
 
 ### Stage 1 details
 
@@ -416,6 +419,13 @@ Optimization #2
 - Timing each inventory step on this Mac: system_profiler 1.93 s, `brew info` 0.65 s, the rest under 0.03 s, run one after the other. `brew info` now runs in a worker thread while system_profiler runs. Collection went from 2.03 s to 1.57 s (two runs each) with a byte-identical inventory.
 - A networked run asked `COUNT(*)` (0.08 s, a walk of the id index) only to learn whether the database was empty; `CveStore.is_empty` asks for one row instead.
 - Profiled the software check again: 1.6 s in all, spent in criterion matching and record decoding; nothing else worth changing.
+
+Usability #2
+- The fix matrix told people to "Update Python 3.9 (python.org) to 3.16.0a2 or later": an alpha. Vendor ranges often end at the first pre-release with the fix. Such a row now reads "Update Python to 3.16.0 or later (the fix first shipped in pre-release 3.16.0a2)". "a" and "b" count only with a number after them, as OpenSSL's 1.1.1b is a release. On this Mac's report 5 rows change (3.15.0a6, 3.16.0a2). Test `test_pre_release_fix_points_at_the_release`.
+
+Visual #2: clean. The HTML report in dark and light mode, read top to bottom on the demo: cards, "Do these first", the plan groups, Commands with copy buttons, the matrix with filter, Coverage and Limits. Contrast, spacing and badges hold in both schemes.
+
+Quality of life #2: clean. The report's section links, the matrix filter and severity select, copy buttons, and the fix plan opening with the "review it, then run it" note.
 
 ## Plan and milestones
 
