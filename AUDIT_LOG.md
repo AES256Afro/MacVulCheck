@@ -1,14 +1,14 @@
 # Audit Log
 
-Current stage: 3
-Current category / sweep: polish, sweep 1 of each category
+Current stage: 5
+Current category / sweep: re-audit (bugs, code quality, security), sweep 1
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
 ## Stage checklist
 - [x] Stage 1: design and usability (quality of life retired after 9 sweeps; design, function and usability stopped at the 10-sweep limit)
 - [x] Stage 2: code, bug and security audit (code quality and security retired after sweep 4; bugs retired after sweep 21; plan M1, M2, M4 done, M3 HELD)
-- [ ] Stage 3: polish sweeps
+- [x] Stage 3: polish sweeps (quality of life, optimization and new features retired; readability, usability and visual stopped at the 10-sweep cap)
 - [x] Stage 4: midpoint review (what you might be missing, 2 items built, 2 planned; audit-mural-midpoint.html)
 - [ ] Stage 5: re-audit
 - [ ] Stage 6: close the gaps
@@ -133,6 +133,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | readability | 7 | 3 | 3 | 0 | no |
 | 3 | readability | 8 | 1 | 1 | 0 | no |
 | 3 | readability | 9 | 1 | 1 | 0 | no |
+| 3 | readability | 10 | 1 | 1 | 0 | no (cap of 10 reached) |
 
 ### Stage 1 details
 
@@ -581,6 +582,10 @@ Readability #8 (eighth independent review, 1 item, fixed; 2 small comment fixes 
 
 Readability #9 (ninth independent review, 1 item, fixed)
 - The new run comparison counted findings (a CVE in one program) under a helper named `_open_cves`. The counts stay as they are, since the report's "N open CVEs" headline counts the same way, but the helper is `_open_findings` and the docstring says what is counted and that `new_ids` holds distinct ids.
+
+Readability #10 (tenth independent review): clean apart from one docstring that did not say `new_ids` stops at 20 ids, now fixed. It checked the new `--schedule-plist`, `stale_note` and run comparison code against their docstrings and tests. Readability stops at the cap of 10 sweeps; the last three found 1, 1 and 1 small items, all fixed.
+
+Stage 3 closed: quality of life retired after sweep 3, optimization after sweep 6, new features after sweep 10; readability, usability and visual stopped at the 10-sweep cap with their last finds fixed.
 
 ## Stage 4: midpoint review
 

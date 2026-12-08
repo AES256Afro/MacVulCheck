@@ -481,7 +481,7 @@ def compare_with_previous(out_dir, result):
     """What changed in the open CVEs since the newest earlier report in out_dir for
     the same Mac and the same kind of run, or None when there is no such report.
     new and closed count a CVE once per program, like the report's "open CVEs"
-    total; new_ids lists distinct CVE ids."""
+    total; new_ids lists up to 20 distinct CVE ids, sorted."""
     if result.get('vulnerabilities') is None:
         return None
     meta = result['meta']
