@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 2
-Current category / sweep: bugs #13
+Current category / sweep: bugs #14
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -76,6 +76,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 2 | bugs | 10 | 1 | 1 | 0 | no |
 | 2 | bugs | 11 | 7 | 7 | 0 | no |
 | 2 | bugs | 12 | 3 | 3 | 0 | no |
+| 2 | bugs | 13 | 8 | 8 | 0 | no |
 
 ### Stage 1 details
 
@@ -311,6 +312,18 @@ Bugs #12 (regression review of sweeps 10 and 11)
 - `openssl@3` counted as pinned to its line because of the `@`, so 3.1.4 was told to plan a move to a nonexistent `openssl@3.6`. A formula is pinned only when its suffix carries the full line (`python@3.15`, not `openssl@3`). Test `test_major_only_formula_follows_its_major`.
 - With only the settings checked, Part 1 of the fix script was empty with no explanation. It now says "Software was not checked in this run." Added to `test_script_says_when_settings_were_not_checked`.
 
+Bugs #13 (vendor and CPE shapes in the real database of 332,798 records, each checked against the parser; counts are version entries / records)
+- An upper-case `V` prefix (`V10.24.24`, Siemens and Mendix) was refused: 3,912 / 637. Patterns are case-insensitive now.
+- Range words: "23.1 and earlier versions", "macOS 2406 or earlier" (2,123 / 594), "before version 2024.2" (306 / 299) and "1.1.4 to 2.0.3" (298 / 131) were read as one exact version or dropped. Each is a range now.
+- "2.6.x" (311 / 93) was an exact version that never matched; it is the 2.6 line now.
+- "<4.4.18, <5.2.9, <6.0.7" kept only the last bound, so fixed 5.2.9 was reported affected (false finding, 11 records). Each bound is now the fix for its own line.
+- `le: "<= 1.1.4"` (397 / 187, mostly WordPress plugins) was refused; the comparator is stripped.
+- A version the vendor lists exactly as unaffected was reported affected when a wider entry came first (Kea, Hirschmann: 52 records). An entry naming exactly the installed version now decides, and an unaffected range wins over an overlapping affected one.
+- A macOS CPE naming a security-update build (`10.14.6:security_update_2019-002`, 73 records) matched every 10.14.6. It cannot be confirmed without the update level, so it is not counted.
+- An app CPE `*:rc2` (320 / 193) matched every version; it names one pre-release only.
+- Tests `test_dialects_seen_in_real_records`, `test_one_fix_per_line`, `test_named_version_beats_a_wider_range`, `test_update_fields_name_one_build`. This Mac's own findings did not change (none of its products use these shapes).
+- Not checked: `changes` lists are dropped when records are trimmed, and with no raw feeds on disk their number is unknown.
+
 ## Plan and milestones
 
 ### Stage 2 plan
@@ -331,7 +344,7 @@ M3. API key off the command line
 
 M4. Docs match the code
 - Goal: README file list, test count and window notes describe what ships.
-- Tasks: test count 106, `tests/test_window.py` listed, window behaviour section checked against gui.py.
+- Tasks: test count 110, `tests/test_window.py` listed, window behaviour section checked against gui.py.
 - Done when: the README numbers match `unittest` output. Status: done (bugs sweep 7).
 
 ## Close the Gaps

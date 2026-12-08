@@ -465,9 +465,15 @@ def guess_keys(item):
 _OPEN_LOW = {'', '0', '0.0', '0.0.0', '0.0.0.0', '*', '-', 'unspecified', 'n/a', 'na',
              'none', 'unknown', 'all', 'all versions', 'any'}
 _EVERYTHING = {'*', 'all', 'all versions', 'any'}
-_COMPARATOR = re.compile(r'(<=|>=|<|>|=)\s*v?(\d[0-9A-Za-z.\-+_]*)')
-_BEFORE = re.compile(r'^(?:before|prior to)\s+v?(\d[0-9A-Za-z.\-+_]*)$', re.I)
-_VERSIONISH = re.compile(r'^v?\d[0-9A-Za-z.\-+_ ]*$')
+_COMPARATOR = re.compile(r'(<=|>=|<|>|=)\s*v?(\d[0-9A-Za-z.\-+_]*)', re.I)
+_BEFORE = re.compile(r'(?:^|\s)(?:before|prior to)\s+(?:version\s+)?v?(\d[0-9A-Za-z.\-+_]*)$', re.I)
+# "23.1 and earlier versions", "macOS 2406 or earlier"
+_AND_EARLIER = re.compile(r'(?:^|\s)v?(\d[0-9A-Za-z.\-+_]*)\s+(?:and|or)\s+(?:earlier|prior|lower|older)\b', re.I)
+# "1.1.4 to 2.0.3", "1.0 through 1.4"
+_SPAN = re.compile(r'^v?(\d[0-9A-Za-z.\-+_]*)\s+(?:to|through|-)\s+v?(\d[0-9A-Za-z.\-+_]*)$', re.I)
+# "2.6.x": every release of the 2.6 line
+_LINE = re.compile(r'^v?(\d+(?:\.\d+)*)\.[x*]$', re.I)
+_VERSIONISH = re.compile(r'^v?\d[0-9A-Za-z.\-+_ ]*$', re.I)
 _OTHER_OS = re.compile(r'windows|linux|android|\bios\b|ipados|iphone|watchos|tvos|visionos|unix|'
                        r'solaris|chrome ?os|harmonyos|freebsd', re.I)
 _THIS_OS = re.compile(r'mac ?os|os ?x|darwin|\bmac\b|apple silicon', re.I)
@@ -488,6 +494,7 @@ def parse_range(v):
          'same_major': False, 'status': v.get('status') or 'affected'}
     top = v.get('lt') if v.get('lt') is not None else v.get('le')
     if top is not None:
+        top = re.sub(r'^[<>]=?\s*', '', str(top).strip())  # "le": "<= 1.1.4"
         r['hi_incl'] = v.get('lt') is None
         if ver.lower() not in _OPEN_LOW:
             if not _VERSIONISH.match(ver):
@@ -509,9 +516,21 @@ def parse_range(v):
             r['lo'] = None
             r['same_major'] = r['hi_incl']
         return r
-    before = _BEFORE.match(ver)
+    before = _BEFORE.search(ver)
     if before:
         r['hi'] = before.group(1)
+        return r
+    earlier = _AND_EARLIER.search(ver)
+    if earlier:
+        r['hi'], r['hi_incl'] = earlier.group(1), True
+        return r
+    span = _SPAN.match(ver)
+    if span:
+        r['lo'], r['hi'], r['hi_incl'] = span.group(1), span.group(2), True
+        return r
+    line = _LINE.match(ver)
+    if line:
+        r['prefix'] = line.group(1)
         return r
     comparators = _COMPARATOR.findall(ver)
     if comparators:
@@ -531,6 +550,34 @@ def parse_range(v):
         r['hi_incl'] = True
         return r
     return None
+
+
+def parse_ranges(v):
+    """Like parse_range, as a list: "<4.4.18, <5.2.9, <6.0.7" is one fix per line."""
+    comps = _COMPARATOR.findall((v.get('v') or '').strip())
+    uppers = [(op, num) for op, num in comps if op in ('<', '<=')]
+    if v.get('lt') is None and v.get('le') is None and len(uppers) > 1 and len(uppers) == len(comps):
+        lowest = min((num for _op, num in uppers), key=_nums)
+        out = []
+        for op, num in uppers:
+            r = {'lo': None, 'lo_incl': True, 'hi': num, 'hi_incl': op == '<=', 'same_major': False,
+                 'prefix': None if num == lowest else str(_nums(num)[0]),
+                 'status': v.get('status') or 'affected'}
+            out.append(r)
+        return out
+    r = parse_range(v)
+    return [r] if r else []
+
+
+def _exact(entry_version):
+    """The single version an entry names (no range, or start equal to an inclusive end), else ''."""
+    ver = (entry_version.get('v') or '').strip()
+    if entry_version.get('lt') is not None or ver.lower() in _OPEN_LOW or not _VERSIONISH.match(ver):
+        return ''
+    le = entry_version.get('le')
+    if le is not None and compare_versions(str(le), ver) != 0:
+        return ''
+    return ver
 
 
 def _in_range(version, r):
@@ -561,10 +608,22 @@ def affected_status(version, entry):
     detail has 'range' (text), 'fixed' (version or ''), 'fix_exact' and
     'inferred' (True when a vendor dialect had to be interpreted).
     """
-    ranges = [r for r in (parse_range(v) for v in entry.get('versions') or []) if r]
-    for r in ranges:
-        if _in_range(version, r):
-            return r['status'], _detail(r)
+    # An entry naming exactly this version is the vendor's direct answer, and
+    # outranks a broader range in another entry ("0 to 3.0.1 affected" beside
+    # "3.0.0 unaffected").
+    for v in entry.get('versions') or []:
+        if _exact(v) and compare_versions(version, _exact(v)) == 0:
+            status = v.get('status') or 'affected'
+            if status != 'affected':
+                return status, None
+            r = parse_range(v)
+            if r:
+                return status, _detail(r)
+    ranges = [r for v in entry.get('versions') or [] for r in parse_ranges(v)]
+    hits = [r for r in ranges if _in_range(version, r)]
+    if hits:
+        r = next((h for h in hits if h['status'] == 'unaffected'), hits[0])
+        return r['status'], _detail(r)
     default = entry.get('default') or 'unknown'
     if default == 'affected' and (ranges or not entry.get('versions')):
         # Versions were listed and this one is not among them: affected only
@@ -652,6 +711,10 @@ def _os_criterion(cpe, m, osd):
     if cpe['version'] == '*':
         return 'open'
     if cpe['version'] == '-':
+        return False
+    if cpe['update'] not in ('*', '-', ''):
+        # "10.14.6 with Security Update 2019-002": the update level installed
+        # is not known here, so this cannot be confirmed.
         return False
     return 'bounded' if compare_versions(osd['version'], cpe['version']) == 0 else False
 
@@ -841,7 +904,8 @@ class Matcher:
             return version_in_range(version, **bounds)
         v = cpe['version']
         if v == '*':
-            return True
+            # "any version, update rc2" names one pre-release, not every version.
+            return cpe['update'] in ('*', '-', '')
         if v == '-':
             return False  # "no version recorded": cannot be confirmed either way
         if cpe['update'] not in ('*', '-'):

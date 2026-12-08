@@ -275,6 +275,38 @@ class VendorRanges(unittest.TestCase):
             entry['default'] = default
         return affected_status(version, entry)
 
+    def test_dialects_seen_in_real_records(self):
+        A = 'affected'
+        def st(version, **v):
+            return self.status(version, [dict(v, status=v.get('status', A))], v.pop('default', ''))[0]
+        self.assertEqual(st('10.20.0', v='10.0.0', lt='V10.24.24'), A)          # upper-case V
+        self.assertEqual(st('23.0', v='23.1 and earlier versions'), A)
+        self.assertEqual(st('2312', v='Horizon Client for macOS 2406 or earlier'), A)
+        self.assertEqual(st('2407', v='Horizon Client for macOS 2406 or earlier'), 'unknown')
+        self.assertEqual(st('2024.1', v='before version 2024.2'), A)
+        self.assertEqual(st('2.0.0', v='1.1.4 to 2.0.3'), A)
+        self.assertEqual(st('2.6.3', v='2.6.x'), A)
+        self.assertEqual(st('2.7.0', v='2.6.x'), 'unknown')
+        self.assertEqual(st('1.1.0', v='0', le='<= 1.1.4'), A)                 # comparator inside le
+
+    def test_one_fix_per_line(self):
+        v = [{'v': '<4.4.18, <5.2.9, <6.0.7', 'status': 'affected'}]
+        self.assertEqual(self.status('5.2.8', v, 'unaffected')[1]['fixed'], '5.2.9')
+        for fixed in ('4.4.18', '5.2.9', '5.2.10', '6.0.7'):
+            self.assertEqual(self.status(fixed, v, 'unaffected')[0], 'unaffected', fixed)
+        self.assertEqual(self.status('3.9', v, 'unaffected')[0], 'affected')
+
+    def test_named_version_beats_a_wider_range(self):
+        kea = [{'v': '3.0.1', 'le': '3.0.1', 'status': 'affected'},
+               {'v': '3.0.0', 'le': '3.0.0', 'status': 'unaffected'}]
+        self.assertEqual(self.status('3.0.0', kea)[0], 'unaffected')
+        self.assertEqual(self.status('3.0.1', kea)[0], 'affected')
+        hirschmann = [{'v': '0', 'le': '07.0.02', 'status': 'affected'}, {'v': '06.0.07', 'status': 'unaffected'}]
+        self.assertEqual(self.status('06.0.07', hirschmann)[0], 'unaffected')
+        self.assertEqual(self.status('06.0.06', hirschmann)[0], 'affected')
+        chrome = [{'v': '130.0.1', 'lt': '130.0.1', 'status': 'affected'}]  # v == lt means "before"
+        self.assertEqual(self.status('130.0.1', chrome)[0], 'unknown')
+
     def test_plain_bounds(self):
         v = [{'v': '2.0', 'status': 'affected', 'lt': '2.4.1'}]
         self.assertEqual(self.status('2.3', v)[0], 'affected')
@@ -397,6 +429,13 @@ class Matching(unittest.TestCase):
         self.assertEqual(ids(r), ['CVE-C'])
         self.assertEqual(r['findings'][0]['confidence'], 'name')
         self.assertEqual(r['coverage'][0]['status'], 'name-matched')
+
+    def test_update_fields_name_one_build(self):
+        cves = [cfg_cve('CVE-U', ('cpe:2.3:a:videolan:vlc_media_player:*:rc2:*:*:*:*:*:*', {}))]
+        self.assertEqual(ids(match(cves, inv(app('VLC', '3.0.16', 'VideoLAN')))), [])
+        mac = dict(SEQUOIA)
+        cves = [cfg_cve('CVE-M', ('cpe:2.3:o:apple:macos:%s:security_update_2025-002:*:*:*:*:*:*' % mac['version'], {}))]
+        self.assertEqual(ids(match(cves, inv(os_info=mac))), [])
 
     def test_firefox_esr_is_kept_apart(self):
         cves = [cfg_cve('CVE-R', ('cpe:2.3:a:mozilla:firefox:*:*:*:*:-:*:*:*', {'ee': '150.0'})),
