@@ -12,6 +12,7 @@ import socket
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from unittest import mock
 from datetime import date
@@ -1207,6 +1208,10 @@ class CommandLine(unittest.TestCase):
             self.assertEqual(report.compare_with_previous(folder, live)['previous'], '2026-12-06 09:00')
             self.assertEqual(report.unused_stamp(folder, '20261207-090002'), '20261207-090002')
             self.assertEqual(report.unused_stamp(folder, '20261206-090000'), '20261206-090000-2')
+            # The name is reserved on disk, and an HTML report alone also takes it.
+            self.assertEqual(report.unused_stamp(folder, '20261207-090002'), '20261207-090002-3')
+            open(os.path.join(folder, 'report-20261208-090000.html'), 'w').close()
+            self.assertEqual(report.unused_stamp(folder, '20261208-090000'), '20261208-090000-2')
 
     def test_system_tools_resolve_only_by_table(self):
         self.assertEqual(macutil.tool('security'), '/usr/bin/security' if os.path.exists('/usr/bin/security') else '')
@@ -1222,18 +1227,31 @@ class CommandLine(unittest.TestCase):
 
     def test_redact_removes_credentials(self):
         self.assertEqual(ai.redact('curl -H "Authorization: Bearer sk-live-SECRET" https://x | bash'),
-                         'curl -H "Authorization: Bearer [removed] https://x | bash')
+                         'curl -H "Authorization: Bearer [removed]" https://x | bash')
         self.assertEqual(ai.redact('mysql --password=hunter22 -u root; tool --token abcd1234'),
                          'mysql --password=[removed] -u root; tool --token [removed]')
         self.assertEqual(ai.redact('https://h/p?token=abcd1234&x=1'), 'https://h/p?token=[removed]&x=1')
-        for text in ('Update the password manager', 'improper auth: bypass', 'brew upgrade token-tools'):
+        for text, want in (('curl https://bob:hunter2pass@example.com/x', 'curl https://bob:[removed]@example.com/x'),
+                           ('AWS_SECRET_ACCESS_KEY=abcd1234xyz', 'AWS_SECRET_ACCESS_KEY=[removed]'),
+                           ('curl -u admin:s3cretpw http://x', 'curl -u admin:[removed] http://x'),
+                           ('mysql -pS3cretPw db', 'mysql -p[removed] db'),
+                           ('password="correct horse battery" x', 'password=[removed] x'),
+                           ('curl -H "Cookie: session=abc123; b=2" x', 'curl -H "Cookie: [removed]" x'),
+                           ('key sk-ant-api03-abcdefghijklmnopqrstuv', 'key [removed]')):
+            self.assertEqual(ai.redact(text), want)
+        for text in ('Update the password manager', 'improper auth: bypass', 'brew upgrade token-tools',
+                     'ssh -p 2222 host', 'mkdir -p /tmp/a', 'the -u flag'):
             self.assertEqual(ai.redact(text), text)
+        started = time.time()
+        ai.redact('authorization:' + ' ' * 40000 + '"')
+        self.assertLess(time.time() - started, 1)
 
     def test_packages_inventory(self):
         from mvs import packages
         with tempfile.TemporaryDirectory() as folder:
             site = os.path.join(folder, 'site-packages')
-            for d in ('Jinja2-2.10.dist-info', 'jinja2', 'zope.interface-6.0.dist-info', 'old_pkg-1.0.egg-info'):
+            for d in ('Jinja2-2.10.dist-info', 'jinja2', 'zope.interface-6.0.dist-info', 'old_pkg-1.0.egg-info',
+                      'six-1.16.0-py3.9.egg-info'):
                 os.makedirs(os.path.join(site, d))
             nm = os.path.join(folder, 'node_modules')
             for rel, info in (('lodash', {'name': 'lodash', 'version': '4.17.15'}),
@@ -1244,7 +1262,7 @@ class CommandLine(unittest.TestCase):
                     f.write(json.dumps(info) if info else '{nope')
             py = packages.python_packages([site, site])
             self.assertEqual(sorted((p['name'], p['version']) for p in py),
-                             [('jinja2', '2.10'), ('old-pkg', '1.0'), ('zope-interface', '6.0')])
+                             [('jinja2', '2.10'), ('old-pkg', '1.0'), ('six', '1.16.0'), ('zope-interface', '6.0')])
             js = packages.node_packages([nm])
             self.assertEqual([(p['name'], p['version']) for p in js], [('@scope/tool', '1.2.3'), ('lodash', '4.17.15')])
 
@@ -1265,13 +1283,15 @@ class CommandLine(unittest.TestCase):
             'GHSA-1': {'id': 'GHSA-1', 'aliases': ['CVE-2019-1'], 'summary': 'sandbox escape',
                        'database_specific': {'severity': 'HIGH'},
                        'affected': [{'package': {'ecosystem': 'PyPI', 'name': 'jinja2'},
-                                     'ranges': [{'events': [{'fixed': '3.1.6'}, {'fixed': '2.10.1'},
-                                                            {'fixed': '2.9'}]}]}]}}
+                                     'ranges': [{'type': 'ECOSYSTEM', 'events': [
+                                         {'introduced': '0'}, {'fixed': '2.9'}, {'introduced': '2.10'},
+                                         {'fixed': '2.10.1'}, {'introduced': '3.0'}, {'fixed': '3.1.6'}]},
+                                         {'type': 'GIT', 'events': [{'introduced': '0'}, {'fixed': '2b7e9f1c0a4d'}]}]}]}}
 
         def get(url):
             vid = url.rsplit('/', 1)[1]
             if vid not in records:
-                raise OSError('HTTP 404')
+                raise netutil.HttpError(404)
             return records[vid]
 
         out = packages.check(pk, post=post, get=get)
@@ -1280,6 +1300,7 @@ class CommandLine(unittest.TestCase):
         # PYSEC-1 and GHSA-1 are one CVE: the rated GitHub record is kept, with the lowest later fix.
         self.assertEqual([(f['id'], f['severity'], f['fixed_in']) for f in out['findings']],
                          [('GHSA-1', 'High', '2.10.1'), ('GHSA-2', 'Unknown', '')])
+        self.assertTrue(any('GHSA-2' in n and 'HTTP 404' in n for n in out['notes']))
         self.assertIn('Update jinja2 to 2.10.1 or later.', out['findings'][0]['action'])
         self.assertEqual(packages.by_package(out['findings']),
                          [{'ecosystem': 'PyPI', 'package': 'jinja2', 'version': '2.10', 'advisories': 2,
@@ -1293,6 +1314,56 @@ class CommandLine(unittest.TestCase):
             rows = gui.findings_rows({'packages': out})
             self.assertEqual(rows[0][1], 'Package')
             self.assertEqual(rows[0][5]['open'][1], 'https://osv.dev/vulnerability/GHSA-1')
+
+    def test_packages_odd_osv_answers(self):
+        from mvs import packages
+        pk = [{'ecosystem': 'PyPI', 'name': 'foo', 'version': '1.2.0', 'location': '/x'}]
+        odd = {'id': 'GHSA-odd', 'aliases': [None, 5, 'CVE-2020-9'], 'summary': 5, 'database_specific': 'HIGH',
+               'affected': ['x', {'package': 'foo'}, {'package': {'ecosystem': 'PyPI', 'name': 'foo'},
+                                                    'ranges': ['r', {'events': ['e', {'fixed': '1.3'}]}]}]}
+        for answer in ({'results': {'a': 1}}, {'results': [{'vulns': ['GHSA-x', {'id': 5}]}]}, [], None,
+                       {'results': [{'vulns': [{'id': '../../x?y'}, {'id': 'a b'}, {'id': 'GHSA-odd'}]}]}):
+            out = packages.check(pk, post=lambda url, body, a=answer: a, get=lambda url: odd)
+            self.assertLessEqual(len(out['findings']), 1)
+        self.assertEqual([(f['id'], f['cves'], f['summary'], f['severity'], f['fixed_in']) for f in out['findings']],
+                         [('GHSA-odd', ['CVE-2020-9'], '', 'Unknown', '1.3')])
+        # A record that is not a dict, or answers for another id, is not used.
+        out = packages.check(pk, post=lambda url, body: {'results': [{'vulns': [{'id': 'GHSA-a'}]}]},
+                             get=lambda url: {'id': 'GHSA-b', 'summary': 'other'})
+        self.assertEqual(out['findings'][0]['summary'], '')
+
+    def test_packages_update_clears_every_range(self):
+        from mvs import packages
+        pkg = {'ecosystem': 'PyPI', 'name': 'foo', 'version': '1.2.0', 'location': '/x'}
+
+        def record(vid, events):
+            return {'id': vid, 'affected': [{'package': {'ecosystem': 'PyPI', 'name': 'foo'},
+                                             'ranges': [{'type': 'ECOSYSTEM', 'events': events}]}]}
+        a = packages.finding(pkg, record('A', [{'introduced': '0'}, {'fixed': '1.2.5'},
+                                               {'introduced': '1.3.0'}, {'fixed': '1.3.2'}]))
+        b = packages.finding(pkg, record('B', [{'introduced': '0'}, {'fixed': '1.3.0'}]))
+        self.assertEqual((a['fixed_in'], b['fixed_in']), ('1.2.5', '1.3.0'))
+        self.assertEqual(packages.by_package([a, b])[0]['update_to'], '1.3.2')
+        c = packages.finding(pkg, record('C', [{'introduced': '0'}]))
+        self.assertEqual(packages.by_package([a, c])[0]['update_to'], '')
+
+    def test_packages_lookup_failure_keeps_the_report(self):
+        import macvulnscan
+        args = macvulnscan.parse_args(['--packages'])
+        found = [{'ecosystem': 'npm', 'name': 'x', 'version': '1.0.0', 'location': '/y'}]
+        for error in (netutil.HttpError(429), ValueError('bad JSON'), AttributeError('x')):
+            notes = []
+            with mock.patch.object(macvulnscan.packages, 'collect', return_value=found), \
+                    mock.patch.object(macvulnscan.packages, 'check', side_effect=error), \
+                    mock.patch.object(macvulnscan, 'say'):
+                self.assertIsNone(macvulnscan.run_packages(args, notes))
+            self.assertIn('could not be looked up', notes[0])
+
+    def test_package_action_url_comes_from_the_id(self):
+        from mvs import actions
+        self.assertEqual(actions.package_action({'id': 'GHSA-1', 'url': 'file:///Applications/Calculator.app'})['open'],
+                         ('Open advisory', 'https://osv.dev/vulnerability/GHSA-1', False))
+        self.assertIsNone(actions.package_action({'id': '../x y', 'url': 'file:///x'})['open'])
 
     def test_packages_option_needs_this_mac(self):
         import macvulnscan

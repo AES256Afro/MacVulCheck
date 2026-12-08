@@ -137,6 +137,8 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 5 | bugs | 1 | 5 | 5 | 0 | no |
 | 5 | security | 1 | 3 | 3 | 0 | no |
 | 5 | code quality | 1 | 1 | 1 | 0 | no |
+| 5 | bugs | 2 | 7 | 7 | 0 | no |
+| 5 | security | 2 | 4 | 4 | 0 | no |
 
 ### Stage 1 details
 
@@ -600,6 +602,17 @@ Bugs #1, security #1, code quality #1 (two independent reviews, one for bugs and
 - A snapshot whose update dates are not text (`"installed_on": 5`) crashed the matcher with a TypeError. `load_snapshot` blanks such dates (bugs). Test in `test_snapshot_shapes_are_settled`.
 - "Explain (AI)" on a malware finding sends its detail, which can hold a full command line, while the privacy text said only program names, versions, publishers and CVE text leave the Mac. `ai.redact` now also removes values shaped like credentials (an Authorization header, `--password x`, `token=...`, `api_key: ...`) and the privacy text names finding details. Plain prose such as "password manager" or "improper auth: bypass" is left alone. Test `test_redact_removes_credentials` (security).
 - Not changed: two different snapshot files with the same name are compared with each other, since the host and mode match; renaming the snapshot avoids it, and comparing OS versions as well would break the comparison across a macOS update.
+
+Bugs #2, security #2 (two independent reviews focused on the code added since the midpoint, `mvs/packages.py` and `--packages` first; every finding reproduced by the reviewer with fakes, no network, and checked here by a test that fails on the old code)
+- An HTTP error status from osv.dev (429, or 404 on one advisory) crashed the run after every other part had finished, with no report written: `netutil.HttpError` was a plain Exception and both handlers caught only OSError. `HttpError` is now an OSError, which every caller already treats as network trouble (its own handlers come first, so their 404 handling is unchanged), and `run_packages` also turns a ValueError, TypeError, AttributeError, KeyError or HTTPException into a note (bugs, security). Test `test_packages_lookup_failure_keeps_the_report`.
+- A malformed OSV answer crashed the same way: `vulns` entries that are strings, `results` that is a dict, integer ids, `aliases` holding null, `summary` a number, `affected` or `ranges` entries that are strings, `database_specific` a string. Every server value is type-checked before use. An id that does not look like an OSV id (`../x?y`, a space, CRLF) is dropped before it reaches a URL, and a record is used only when it carries the id it was asked for (bugs, security). Test `test_packages_odd_osv_answers`.
+- A git commit id could be offered as the version to update to: PyPA records carry GIT ranges next to the ECOSYSTEM range, and the commit hash was read as a version. GIT ranges are skipped (bugs). In `test_packages_osv_lookup`.
+- Old egg-info folders (`six-1.16.0-py3.9.egg-info`) were read as package `six-1-16-0`, version `py3.9`, so the lookup asked about a package that does not exist. The name now ends at the first `-` (the format escapes `-` in names) and a `-pyX.Y` tag is dropped (bugs). In `test_packages_inventory`.
+- The terminal's "update to" could name a version that one advisory still covers (a fix on one line inside another advisory's reopened range). Each finding keeps its affected ranges, and `by_package` picks the lowest named fix outside all of them, or none (bugs). Test `test_packages_update_clears_every_range`. Live check with made-up packages: jinja2 2.10 to 3.1.6, lodash 4.17.15 to 4.18.0, urllib3 1.24.1 to 2.8.0, each confirmed against the per-advisory ranges.
+- `ai.redact` missed `user:pass@host` in URLs, `AWS_SECRET_ACCESS_KEY=`, `curl -u user:pass`, `mysql -pPASS`, Cookie headers, bare `sk-`, `ghp_` and `AKIA` keys, and left the tail of a quoted value with spaces. Its Authorization pattern had two whitespace runs around an optional word, which took 12 s on 40,000 spaces. It is now a list of patterns with no adjacent unbounded repeats (0.03 s on the same input) (bugs, security). In `test_redact_removes_credentials`.
+- "Open advisory" opened whatever `url` the report JSON on disk held, `file://` included. `actions.package_action` rebuilds the osv.dev link from a validated id (security). Test `test_package_action_url_comes_from_the_id`.
+- `unused_stamp` looked only for the JSON, while the HTML was written first, and two runs could pick the same name between the check and the write. It now reserves the JSON with an exclusive create, also treats an existing HTML, CSV or fix plan as taken, and the JSON is written first (bugs, security). In `test_report_folder_odd_files`.
+- Checked, not changed: `--schedule-plist` from the packaged app would point launchd at a temporary folder, but the packaged app opens only the window, which has no schedule option, so the option is reachable only from source.
 
 ## Stage 4: midpoint review
 

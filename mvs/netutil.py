@@ -13,11 +13,12 @@ from . import __version__
 UA = 'MacVulCheck/' + __version__
 
 
-class HttpError(Exception):
-    """An HTTP error status. `message` carries the server's own explanation."""
+class HttpError(OSError):
+    """An HTTP error status. `message` carries the server's own explanation.
+    An OSError, so callers that handle network trouble handle this too."""
 
     def __init__(self, code, message=''):
-        Exception.__init__(self, 'HTTP %s%s' % (code, (': ' + message) if message else ''))
+        OSError.__init__(self, 'HTTP %s%s' % (code, (': ' + message) if message else ''))
         self.code = code
         self.message = message
 

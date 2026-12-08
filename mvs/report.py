@@ -512,12 +512,22 @@ def report_files(out_dir):
 
 
 def unused_stamp(out_dir, stamp):
-    """stamp, or stamp-2, stamp-3... when a run in the same second already wrote it."""
+    """stamp, or stamp-2, stamp-3... when a run in the same second already took it.
+    The JSON name is reserved by creating the file, so two runs starting together
+    (the scheduled job and the window, say) cannot both get the same stamp."""
     name, n = stamp, 1
-    while os.path.exists(os.path.join(out_dir, 'report-%s.json' % name)):
+    while True:
+        taken = any(os.path.lexists(os.path.join(out_dir, pattern % name))
+                    for pattern in ('report-%s.html', 'report-%s.csv', 'fix-plan-%s.sh'))
+        if not taken:
+            try:
+                os.close(os.open(os.path.join(out_dir, 'report-%s.json' % name),
+                                 os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644))
+                return name
+            except FileExistsError:
+                pass
         n += 1
         name = '%s-%d' % (stamp, n)
-    return name
 
 
 def _open_findings(result):

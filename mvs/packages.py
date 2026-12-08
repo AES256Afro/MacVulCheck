@@ -9,6 +9,7 @@ Read: site-packages of python.org Python, Homebrew Python and the user's own
 (pip install --user), and the global node_modules of Homebrew and npm. Project
 folders and virtual environments are not read; they belong to their projects.
 """
+import functools
 import glob
 import json
 import os
@@ -32,7 +33,11 @@ PYTHON_DIRS = ('/Library/Frameworks/Python.framework/Versions/*/lib/python*/site
 NODE_DIRS = ('/opt/homebrew/lib/node_modules', '/usr/local/lib/node_modules',
              _HOME + '/.npm-global/lib/node_modules')
 
-_DIST_INFO = re.compile(r'^(?P<name>.+?)-(?P<version>[^-]+)\.(dist-info|egg-info)$')
+# Names in these folder names have '-' escaped to '_', so the first '-' ends the name;
+# old egg-info names add the Python version (six-1.16.0-py3.9.egg-info).
+_DIST_INFO = re.compile(r'^(?P<name>[^-]+)-(?P<version>[^-]+)(?:-py\d[^-]*)?\.(dist-info|egg-info)$')
+# OSV ids go into a URL path; anything else in a server answer is left out.
+OSV_ID = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._:-]{0,100}$')
 _GHSA_SEVERITY = {'CRITICAL': 'Critical', 'HIGH': 'High', 'MODERATE': 'Medium', 'MEDIUM': 'Medium',
                   'LOW': 'Low'}
 
@@ -92,6 +97,15 @@ def _read_json(path):
     return data if isinstance(data, dict) else {}
 
 
+def _dicts(value):
+    """The dict entries of a list from a server answer; anything else is skipped."""
+    return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
+
+
+def _text(value):
+    return value if isinstance(value, str) else ''
+
+
 def _dedupe(packages):
     seen, out = set(), []
     for p in packages:
@@ -118,8 +132,10 @@ def query(packages, post=_post):
         answer = post(OSV_BATCH, {'queries': [
             {'package': {'name': p['name'], 'ecosystem': p['ecosystem']}, 'version': p['version']}
             for p in chunk]})
-        for i, result in enumerate((answer or {}).get('results') or []):
-            ids = [v.get('id') for v in (result or {}).get('vulns') or [] if v.get('id')]
+        results = answer.get('results') if isinstance(answer, dict) else None
+        for i, result in enumerate(results if isinstance(results, list) else []):
+            vulns = _dicts(result.get('vulns')) if isinstance(result, dict) else []
+            ids = [v['id'] for v in vulns if OSV_ID.match(_text(v.get('id')))]
             if ids and i < len(chunk):
                 hits[start + i] = ids
     return hits
@@ -128,23 +144,59 @@ def query(packages, post=_post):
 def severity(record):
     """GitHub's rating when the record carries one; OSV's own CVSS vectors need a
     calculator this tool does not have, so other records are Unknown."""
-    rating = str((record.get('database_specific') or {}).get('severity') or '').upper()
+    specific = record.get('database_specific')
+    rating = _text(specific.get('severity') if isinstance(specific, dict) else '').upper()
     return _GHSA_SEVERITY.get(rating, 'Unknown')
+
+
+def affected_ranges(record, package):
+    """[introduced, fixed, last_affected] for this package in an OSV record, '' where
+    a bound is missing. GIT ranges are left out: their bounds are commit ids."""
+    out = []
+    for affected in _dicts(record.get('affected')):
+        pkg = affected.get('package') if isinstance(affected.get('package'), dict) else {}
+        if pkg.get('ecosystem') != package['ecosystem']:
+            continue
+        name = _text(pkg.get('name'))
+        if (pypi_name(name) if package['ecosystem'] == 'PyPI' else name) != package['name']:
+            continue
+        for r in _dicts(affected.get('ranges')):
+            if r.get('type') == 'GIT':
+                continue
+            current = None
+            for e in _dicts(r.get('events')):
+                if _text(e.get('introduced')):
+                    if current:
+                        out.append(current)
+                    current = [e['introduced'], '', '']
+                elif _text(e.get('fixed')) or _text(e.get('last_affected')):
+                    # A fix listed with no introduced event (seen in real records) covers
+                    # everything below it.
+                    current = current or ['0', '', '']
+                    current[1], current[2] = _text(e.get('fixed')), _text(e.get('last_affected'))
+                    out.append(current)
+                    current = None
+            if current:
+                out.append(current)
+    return out
+
+
+def is_affected(version, ranges):
+    for introduced, fixed, last in ranges:
+        if introduced not in ('', '0') and compare_versions(version, introduced) < 0:
+            continue
+        if fixed and compare_versions(version, fixed) >= 0:
+            continue
+        if last and compare_versions(version, last) > 0:
+            continue
+        return True
+    return False
 
 
 def fixed_version(record, package):
     """The lowest fixed version above the installed one for this package in an OSV
     record, or ''. A record can list one fix per release line."""
-    fixes = []
-    for affected in record.get('affected') or []:
-        pkg = affected.get('package') or {}
-        if pkg.get('ecosystem') != package['ecosystem']:
-            continue
-        name = pkg.get('name') or ''
-        if (pypi_name(name) if package['ecosystem'] == 'PyPI' else name) != package['name']:
-            continue
-        for r in affected.get('ranges') or []:
-            fixes += [e['fixed'] for e in r.get('events') or [] if e.get('fixed')]
+    fixes = [r[1] for r in affected_ranges(record, package) if r[1]]
     later = [f for f in fixes if compare_versions(f, package['version']) > 0]
     if not later:
         return ''
@@ -156,15 +208,17 @@ def fixed_version(record, package):
 
 
 def finding(package, record):
-    cves = sorted(a for a in record.get('aliases') or [] if a.startswith('CVE-'))
+    aliases = record.get('aliases') if isinstance(record.get('aliases'), list) else []
+    cves = sorted(a for a in aliases if _text(a).startswith('CVE-'))
     fix = fixed_version(record, package)
+    vid = _text(record.get('id'))
     return {'ecosystem': package['ecosystem'], 'package': package['name'], 'version': package['version'],
-            'location': package['location'], 'id': record.get('id') or '', 'cves': cves,
-            'summary': (record.get('summary') or record.get('details') or '').strip().split('\n')[0][:240],
-            'severity': severity(record), 'fixed_in': fix,
+            'location': package['location'], 'id': vid, 'cves': cves,
+            'summary': (_text(record.get('summary')) or _text(record.get('details'))).strip().split('\n')[0][:240],
+            'severity': severity(record), 'fixed_in': fix, 'ranges': affected_ranges(record, package),
             'action': ('Update %s to %s or later.' % (package['name'], fix)) if fix
             else 'No fixed version on record: read the advisory.',
-            'url': OSV_PAGE + (record.get('id') or '')}
+            'url': OSV_PAGE + vid}
 
 
 def check(packages, post=_post, get=_get):
@@ -175,9 +229,12 @@ def check(packages, post=_post, get=_get):
     records = {}
     for vid in ids[:MAX_DETAILS]:
         try:
-            records[vid] = get(OSV_VULN + vid)
-        except (OSError, ValueError) as e:
+            record = get(OSV_VULN + vid)
+        except (OSError, ValueError, netutil.HttpError) as e:
             notes.append('Could not read %s from osv.dev (%s).' % (vid, e))
+            continue
+        if isinstance(record, dict) and _text(record.get('id')) == vid:
+            records[vid] = record
     if len(ids) > MAX_DETAILS:
         notes.append('%d advisories were found; the first %d were read.' % (len(ids), MAX_DETAILS))
     findings = []
@@ -197,19 +254,24 @@ def check(packages, post=_post, get=_get):
 
 
 def by_package(findings):
-    """One summary per package: advisories, worst severity and the version that
-    clears every advisory with a known fix ('' when none has one)."""
+    """One summary per package: advisories, worst severity and the lowest named fix
+    that is outside every advisory's affected ranges ('' when there is none)."""
     order = ['Critical', 'High', 'Medium', 'Low', 'Unknown']
     groups = {}
     for f in findings:
         g = groups.setdefault((f['ecosystem'], f['package'], f['version']),
                               {'ecosystem': f['ecosystem'], 'package': f['package'], 'version': f['version'],
-                               'advisories': 0, 'worst': 'Unknown', 'update_to': ''})
+                               'advisories': 0, 'worst': 'Unknown', 'update_to': '', 'ranges': []})
         g['advisories'] += 1
         if order.index(f['severity']) < order.index(g['worst']):
             g['worst'] = f['severity']
-        if f['fixed_in'] and (not g['update_to'] or compare_versions(f['fixed_in'], g['update_to']) > 0):
-            g['update_to'] = f['fixed_in']
+        g['ranges'].append(f.get('ranges') or [])
+    for g in groups.values():
+        candidates = sorted({r[1] for ranges in g['ranges'] for r in ranges
+                             if r[1] and compare_versions(r[1], g['version']) > 0},
+                            key=functools.cmp_to_key(compare_versions))
+        g['update_to'] = next((v for v in candidates if not any(is_affected(v, r) for r in g['ranges'])), '')
+        del g['ranges']
     return sorted(groups.values(), key=lambda g: (order.index(g['worst']), g['package']))
 
 

@@ -9,6 +9,7 @@ Reports go to the "reports" folder next to this file (for the packaged app:
 ~/Library/Application Support/MacVulCheck/reports).
 """
 import argparse
+import http.client
 import os
 import plistlib
 import platform
@@ -304,7 +305,8 @@ def run_packages(args, notes):
     say('  asking osv.dev')
     try:
         result = packages.check(found)
-    except OSError as e:
+    except (OSError, ValueError, TypeError, AttributeError, KeyError, http.client.HTTPException) as e:
+        # Runs after the other parts: a bad answer from osv.dev must not lose their report.
         notes.append('Python and Node packages could not be looked up on osv.dev (%s).' % e)
         say(c('  lookup failed: %s' % e, 'yellow'))
         return None
@@ -398,8 +400,8 @@ def execute(args):
     result['meta']['since_last'] = report.compare_with_previous(args.out, result)
     stamp = report.unused_stamp(args.out, datetime.now().strftime('%Y%m%d-%H%M%S'))
     paths = {k: os.path.join(args.out, 'report-%s.%s' % (stamp, k)) for k in ('html', 'json', 'csv')}
-    report.write_html(paths['html'], result)
     report.write_json(paths['json'], result)
+    report.write_html(paths['html'], result)
     if result['meta']['since_last']:
         say('  %s' % report.since_last_text(result['meta']['since_last']))
     head('Reports')

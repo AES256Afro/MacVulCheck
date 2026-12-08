@@ -15,7 +15,7 @@ import subprocess
 import tempfile
 from datetime import datetime
 
-from . import fix_matrix, macutil
+from . import fix_matrix, macutil, packages
 from .cve_fetcher import NVD_CVE_URL
 from .fix_matrix import sh_quote
 
@@ -107,7 +107,11 @@ def setting_action(check):
 
 
 def package_action(finding):
-    return _action(open=('Open advisory', finding['url'], False))
+    # Rebuilt from the id: the report JSON on disk could carry any url, file:// included.
+    vid = finding.get('id') or ''
+    if not packages.OSV_ID.match(vid):
+        return _action()
+    return _action(open=('Open advisory', packages.OSV_PAGE + vid, False))
 
 
 def virus_action(finding):

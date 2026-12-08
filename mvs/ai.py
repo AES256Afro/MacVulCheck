@@ -88,17 +88,28 @@ def _computer_name():
 
 
 # Command lines in malware findings can carry credentials (curl -H "Authorization: ...",
-# --password=..., token=... in a URL).
-_SECRETS = re.compile(r'(?i)(authorization:\s*(?:bearer|basic|token)?\s*|'
-                      r'(?:api[_-]?key|access[_-]?token|token|secret|password|passwd|pwd)["\']?\s*[=:]\s*|'
-                      r'--?(?:api[_-]?key|token|secret|password|passwd|pwd|auth)\s+)'
-                      r'["\']?[^\s"\'&]{4,}["\']?')
+# --password=..., token=... in a URL, user:pass@host). Each pattern keeps group 1 and
+# masks the rest. No two unbounded repeats sit next to each other, so the time stays
+# linear on long whitespace runs.
+_VALUE = r'(?:"[^"\n]{1,200}"|\'[^\'\n]{1,200}\'|[^\s"\'&;]{4,})'
+_SECRETS = [re.compile(p) for p in (
+    r'(?i)((?:authorization|proxy-authorization):[ \t]*(?:(?:bearer|basic|token)[ \t]+)?)' + _VALUE,
+    r'(?i)(cookie:[ \t]*)[^\n"\']+',
+    r'(?i)(\b\w*(?:api[_-]?key|access[_-]?key|token|secret|password|passwd|pwd)\w*["\']?[ \t]*[=:][ \t]*)' + _VALUE,
+    r'(?i)((?:^|\s)--?(?:api[_-]?key|token|secret|password|passwd|pwd|auth)[ \t]+)' + _VALUE,
+    r'(://[^/\s:@]{1,200}:)[^@\s/]{1,200}(?=@)',
+    r'((?:^|\s)-u[ \t]*[^\s:]{1,200}:)\S+',
+    r'(\bmysql\w*\b[^|;\n]{0,200}?\s-p)\S+',
+    r'()\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})',
+)]
 
 
 def redact(text):
     """Leave the user folder, the computer name and anything shaped like a credential
     out of text sent away."""
-    text = _SECRETS.sub(lambda m: m.group(1) + '[removed]', text or '')
+    text = text or ''
+    for pattern in _SECRETS:
+        text = pattern.sub(lambda m: m.group(1) + '[removed]', text)
     home = os.path.expanduser('~')
     if home and len(home) > 3:
         text = re.sub(re.escape(home), '~', text or '')
