@@ -99,6 +99,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | quality of life | 2 | 0 | 0 | 0 | yes |
 | 3 | new features | 3 | 2 | 2 | 0 | no |
 | 3 | readability | 3 | 8 | 8 | 0 | no |
+| 3 | visual | 3 | 1 | 1 | 0 | no |
 
 ### Stage 1 details
 
@@ -440,6 +441,9 @@ Readability #3 (independent review of everything changed in Stage 3; 8 items app
 - actions imports `sh_quote` directly; `_load_plist` drops its redundant `empty` argument.
 - Two lines over 130 characters wrapped like their neighbours; docstrings on `sh_quote` and `_check_hot_file`.
 - Considered and kept: the HTML "Do these first" list says "FileVault is on (now: Off)". The window changed to "Now: ... Goal: ..." because its column cuts text off; the report shows the whole line, so it stays.
+
+Visual #3
+- Regenerated the README screenshots (the demo now has 561 findings). In them the Fix plan's group rows ("Homebrew (5)") were white bars across the dark list: their colour was a fixed light grey, while the list follows the system appearance. They now use the system colour `systemWindowBackgroundColor3` with `systemLabelColor` (#e7e7e7 band, black text in light mode; #363636, white text in dark), with the old fixed colours as a fallback for a Tk without those names. Window test passes outside the sandbox.
 
 ## Plan and milestones
 

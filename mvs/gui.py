@@ -197,6 +197,16 @@ def open_in_editor(path):
     return False
 
 
+def group_row_colors(widget):
+    """Header-row colours for the plan list. The list itself follows the
+    system appearance, so a fixed light band showed as a white bar in dark mode."""
+    try:
+        widget.winfo_rgb('systemWindowBackgroundColor3')  # macOS Tk 8.6.11 and later
+        return {'background': 'systemWindowBackgroundColor3', 'foreground': 'systemLabelColor'}
+    except tk.TclError:
+        return {'background': '#eef1f5', 'foreground': '#1f2937'}
+
+
 class App:
     wrapping_label = staticmethod(wrapping_label)  # for the AI tab, which cannot import this module
 
@@ -451,8 +461,7 @@ class App:
                                           ('target', 'Update to', 100, False), ('cves', 'CVEs', 50, False),
                                           ('worst', 'Worst', 70, False), ('kev', 'Exploited', 80, False)],
                                     height=7, expand=False)
-        self.plan_tree.tag_configure('group', font=(UI_FONT, 13, 'bold'), background='#eef1f5',
-                                     foreground='#1f2937')
+        self.plan_tree.tag_configure('group', font=(UI_FONT, 13, 'bold'), **group_row_colors(self.root))
 
         detail = ttk.Frame(tab)
         detail.pack(fill='x', pady=(6, 0))
