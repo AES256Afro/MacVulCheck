@@ -439,7 +439,8 @@ COMPANY_WORDS = {'inc', 'llc', 'ltd', 'limited', 'corp', 'corporation', 'co', 'c
 
 def clean_name(name):
     """Display name without architecture tags and the trailing version."""
-    s = _ARCH_NOISE.sub(' ', name or '')
+    # Real names are short; a cut keeps the tail patterns fast on a hand-made snapshot.
+    s = _ARCH_NOISE.sub(' ', (name or '')[:256])
     for _ in range(3):
         t = _VERSION_TAIL.sub('', s.strip())
         if t == s:
@@ -601,7 +602,7 @@ def parse_range(v):
 
 def parse_ranges(v):
     """Like parse_range, as a list: "<4.4.18, <5.2.9, <6.0.7" is one fix per line."""
-    text = (v.get('v') or '').strip()
+    text = (v.get('v') or '').strip()[:200]  # a version text, short in real records
     comps = _COMPARATOR.findall(text)
     uppers = [(op, num) for op, num in comps if op in ('<', '<=')]
     # "<12.0.2 FP6" names a fix pack the bound would lose, so it is not split.

@@ -174,7 +174,11 @@ def as_bool(value):
 def strip_invisible(text):
     """A display name without invisible format characters (WhatsApp's starts with U+200E)
     or control characters (a terminal escape in a name could redraw what Terminal shows)."""
-    return ''.join(c for c in str(text) if unicodedata.category(c) not in ('Cf', 'Cc')).strip()
+    text = ''.join(c for c in str(text) if unicodedata.category(c) != 'Cf')
+    if any(unicodedata.category(c) == 'Cc' for c in text):
+        # A tab or line break between words is a space ("Google\nChrome" is Google Chrome).
+        text = ' '.join(''.join(' ' if unicodedata.category(c) == 'Cc' else c for c in text).split())
+    return text.strip()
 
 
 def bundle_info(app_path):

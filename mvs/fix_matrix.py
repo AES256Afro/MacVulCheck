@@ -349,6 +349,7 @@ def render_fix_script(plan, hardening=(), generated=''):
 
 
 def write_fix_script(path, plan, hardening=(), generated=''):
-    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+    from .report import new_file  # report imports this module
+    with new_file(path, encoding='utf-8', newline='\n') as f:
         f.write(render_fix_script(plan, hardening, generated))
     return path

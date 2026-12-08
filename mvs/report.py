@@ -574,13 +574,23 @@ def since_last_text(change):
         change['previous'], plural(change['new'], 'new open CVE'), change['closed'])
 
 
+def new_file(path, **kwargs):
+    """open(path, 'w') that replaces whatever is at path instead of writing through it.
+    A check run as root can write into a folder its user controls, where a link
+    planted under a report's name would otherwise make root overwrite its target."""
+    if os.path.lexists(path) and not os.path.isdir(path):
+        os.unlink(path)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0), 0o666)
+    return os.fdopen(fd, 'w', **kwargs)
+
+
 def write_html(path, result):
-    with open(path, 'w', encoding='utf-8') as f:
+    with new_file(path, encoding='utf-8') as f:
         f.write(render_html(result))
 
 
 def write_json(path, result):
-    with open(path, 'w', encoding='utf-8') as f:
+    with new_file(path, encoding='utf-8') as f:
         json.dump(result, f, indent=1, sort_keys=False, default=str)
 
 
@@ -594,7 +604,7 @@ def _csv_cell(value):
 
 def write_csv(path, result):
     vuln = result.get('vulnerabilities') or {}
-    with open(path, 'w', encoding='utf-8-sig', newline='') as f:
+    with new_file(path, encoding='utf-8-sig', newline='') as f:
         w = csv.DictWriter(f, fieldnames=CSV_FIELDS, extrasaction='ignore')
         w.writeheader()
         for row in (vuln.get('findings') or []) + (vuln.get('name_matches') or []):

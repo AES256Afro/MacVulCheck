@@ -405,6 +405,11 @@ def _text_chunks(path, digest):
         yield tail
 
 
+# The largest real record is a few MB; past this the feed is damaged, and every new
+# chunk would parse the whole unfinished element again.
+_MAX_ELEMENT = 64 << 20
+
+
 def iter_feed_items(chunks):
     """Yield the objects of a feed's "vulnerabilities" array from text chunks.
 
@@ -438,6 +443,8 @@ def iter_feed_items(chunks):
                 break  # element is cut off at the chunk edge: read more
             yield obj
         buf = buf[pos:]
+        if len(buf) > _MAX_ELEMENT:
+            raise ValueError('the CVE feed holds an element larger than %d MB; it is damaged' % (_MAX_ELEMENT >> 20))
 
 
 def parse_meta(text):

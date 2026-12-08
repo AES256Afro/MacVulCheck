@@ -48,19 +48,32 @@ _FALLBACK_MODELS = {'claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-5', '
                     'claude-sonnet-5-5'}
 
 
+# An answer is a few KB; a server that keeps sending is cut off here.
+MAX_ANSWER = 4 << 20
+
+
 class ModelError(Exception):
     """A model request failed; the message is meant for the person."""
 
 
 def _strip_thinking(text):
     # Reasoning models served by LM Studio and Ollama put their reasoning in
-    # <think> tags inside the answer.
-    text = re.sub(r'<think>.*?</think>', '', text or '', flags=re.S)
+    # <think> tags inside the answer. str.find, as a regex over an answer of
+    # repeated open tags takes quadratic time.
+    text, out, pos = text or '', [], 0
+    while True:
+        start = text.find('<think>', pos)
+        if start < 0:
+            out.append(text[pos:])
+            break
+        end = text.find('</think>', start)
+        out.append(text[pos:start])
+        if end < 0:
+            break  # the model ran out of room while still reasoning: there is no answer
+        pos = end + len('</think>')
+    text = ''.join(out)
     if '</think>' in text:
         text = text.split('</think>', 1)[1]
-    if '<think>' in text:
-        # The model ran out of room while still reasoning: there is no answer.
-        text = text.split('<think>', 1)[0]
     return text.strip()
 
 
@@ -111,6 +124,7 @@ _SECRETS = [re.compile(p) for p in (
     r'(?i)([?&]sig=)[^&\s"\']+',
     r'(?i)((?:^|\s)--?(?:api[_-]?key|token|secret|password|passwd|pwd|auth)[ \t]+)' + _VALUE,
     r'(://[^/\s:@]{1,200}:)[^@\s/]{1,200}(?=@)',
+    r'((?:^|\s)(?:-b|--cookie)[ \t=]*["\']?)(?=[^\s=;"\']{1,100}=)[^\s"\']+',
     r'((?:^|\s)(?:-u|--user)[ \t=]*[^\s:]{1,200}:)\S+',
     r'(\bmysql\w{0,20}\b[^|;\n]{0,200}?\s-p)\S+',
     r'(\bsshpass\b[^|;\n]{0,200}?\s-p[ \t]*)\S+',
@@ -185,7 +199,7 @@ class OpenAIStyleClient:
     def _call(self, path, body=None, timeout=None):
         try:
             with self._send(path, body, timeout) as r:
-                return json.loads(r.read().decode('utf-8'))
+                return json.loads(self._read_all(r).decode('utf-8'))
         except OSError as e:
             raise ModelError('%s stopped answering (%s).' % (self.base, e)) from e
         except ValueError:
@@ -199,7 +213,7 @@ class OpenAIStyleClient:
         with self._send('/v1/chat/completions', body) as r:
             try:
                 if 'text/event-stream' not in (r.headers.get('Content-Type') or ''):
-                    data = json.loads(r.read().decode('utf-8'))  # a server that ignores "stream"
+                    data = json.loads(self._read_all(r).decode('utf-8'))  # a server that ignores "stream"
                     return data['choices'][0]['message'].get('content') or ''
                 return self._read_stream(r)
             except OSError as e:
@@ -207,9 +221,15 @@ class OpenAIStyleClient:
             except (ValueError, KeyError, IndexError, TypeError, AttributeError):
                 raise ModelError('Unexpected answer from %s.' % self.base) from None
 
+    def _read_all(self, response):
+        body = response.read(MAX_ANSWER + 1)
+        if len(body) > MAX_ANSWER:
+            raise ModelError('%s sent more than %d MB.' % (self.base, MAX_ANSWER >> 20))
+        return body
+
     def _read_stream(self, response):
         """The joined answer text of a server-sent-events chat response."""
-        parts, thinking, last = [], 0, 0.0
+        parts, thinking, last, size = [], 0, 0.0, 0
         for raw in response:
             line = raw.decode('utf-8', 'replace').strip()
             if not line.startswith('data:'):
@@ -228,6 +248,9 @@ class OpenAIStyleClient:
                 delta = choice.get('delta') or {}
                 if delta.get('content'):
                     parts.append(delta['content'])
+                    size += len(delta['content'])
+                    if size > MAX_ANSWER:
+                        raise ModelError('%s sent more than %d MB.' % (self.base, MAX_ANSWER >> 20))
                 elif delta.get('reasoning_content') or delta.get('reasoning'):
                     thinking += 1
             if self.progress and time.time() - last >= 1:

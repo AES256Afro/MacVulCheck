@@ -146,6 +146,8 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 5 | bugs | 4 | 4 | 4 | 0 | no |
 | 5 | security | 4 | 6 | 5 | 0 | no |
 | 5 | code quality | 4 | 6 | 6 | 0 | no |
+| 5 | bugs | 5 | 4 | 4 | 0 | no |
+| 5 | security | 5 | 4 | 4 | 0 | no |
 
 ### Stage 1 details
 
@@ -664,6 +666,15 @@ Code quality #4 (independent review of the sweep 4 changes; demo report, JSON an
 - Tests in the wrong place: the ClamAV path check moved from `test_shell_script` to its own `test_custom_target_is_absolute` (with the empty path), a redaction case from `test_plan_entries` to the redaction table, and the off-map hint check from `test_settings` to `test_plan_entries`, now asserting where the button goes (the CVE page). A `MAP_SITES` assertion that another test already covers is gone.
 - Not changed: the window refuses Run for any result with a mode note; today only the demo has one in the window, and an `--inventory` snapshot added later should be refused too.
 - One suite run (of 21) had an error while two reviewers were running the same suite in this folder; 20 runs in a row after it passed.
+
+Bugs #5, security #5 (independent reviews of the sweep 4 changes and the whole repo; each new test fails on the old code; demo outputs and a real snapshot's offline result byte-identical before and after; live osv.dev lookup of made-up packages unchanged)
+- The sweep 4 malware fix was wrong twice: text past 8,192 characters was not checked, so padding hid `curl ... | sh` or a Python one-liner, and the lookaheads dropped the order of the parts, so `python3 .../socket.socket_test.py -c 3` and an AppleScript with "password" before "display dialog" became findings. Each check is now a chain of steps searched in order on each line, each from where the last one ended; `next` steps (the old `[^|;&]*`) are looked for at the first separator only, and a failed try resumes after it. Linear: 500 KB of padding in 0.03 s, nothing cut (bugs). In `test_suspicious_commands`.
+- Report files were written through whatever sat at their names: a link planted after the JSON name was reserved made the run overwrite the link's target, which matters when the check runs as root into a folder its user can write. `report.new_file` removes what is there and creates the file exclusively, without following links; the HTML, JSON, CSV and fix plan all use it (security). Test `test_report_files_replace_links`.
+- No size limit on answers: a gzip bomb from osv.dev, VirusTotal or NVD's .meta was unpacked whole, and a model server could send without end. `netutil._body` (GET and POST) stops at 32 MB packed and unpacked, a damaged gzip is an OSError, a short body is still caught by Content-Length; model answers stop at 4 MB (security). Test `test_answers_have_a_size_limit`.
+- Quadratic parsing of outside text: `ai._strip_thinking` (`<think>` repeated, 5 s on 140 KB) now uses `str.find`; `matcher.clean_name` and `parse_ranges` cut their input to the length of a real name or version (8.8 s for an 80 KB name in a snapshot); a damaged NVD feed element that never ends stops at 64 MB instead of being parsed again on every chunk (security). Test `test_huge_or_odd_input_stays_fast`.
+- `strip_invisible` (sweep 4) joined words split by a tab or line break, so "Google\nChrome" no longer matched; a control character is now a space (bugs). Same test.
+- `ai.redact` missed cookies given to curl as `-b`/`--cookie` (bugs). In `test_redact_removes_credentials`.
+- Not changed: `parse_scutil_proxy` is quadratic, 0.7 s on its worst input, which is the output of `scutil --proxy`, not outside text. A ClamAV hit for a file whose name holds a line break can show a second, made-up path; it only changes what is shown and revealed in Finder.
 
 ## Stage 4: midpoint review
 

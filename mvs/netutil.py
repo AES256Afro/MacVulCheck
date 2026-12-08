@@ -1,5 +1,4 @@
 """Minimal HTTP client (stdlib only)."""
-import gzip
 import http.client
 import json
 import os
@@ -7,6 +6,7 @@ import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 
 from . import __version__
 
@@ -63,6 +63,9 @@ class SafeRedirect(urllib.request.HTTPRedirectHandler):
 
 
 _OPENER = None
+# These answers (OSV records, VirusTotal reports, NVD .meta files) are KB; the CVE
+# feeds themselves go to disk through http_download.
+MAX_BODY = 32 << 20
 
 
 def _open(url, params, headers, timeout, data=None):
@@ -95,15 +98,33 @@ def _cut_short_as_oserror(call, *args, **kwargs):
                       % e.__class__.__name__) from e
 
 
+def _body(r, url):
+    """The whole answer, unpacked, at most MAX_BODY bytes."""
+    too_big = OSError('the answer from %s is larger than %d MB' % (urllib.parse.urlsplit(url).hostname,
+                                                                 MAX_BODY >> 20))
+    body = _cut_short_as_oserror(r.read, MAX_BODY + 1)
+    if len(body) > MAX_BODY:
+        raise too_big
+    length = r.headers.get('Content-Length') or ''
+    # read(n) returns what came when the connection closes early; read() would raise.
+    if length.isdigit() and len(body) < int(length):
+        raise OSError('the connection closed before the whole answer arrived')
+    if (r.headers.get('Content-Encoding') or '').lower() == 'gzip':
+        try:
+            body = zlib.decompressobj(16 + zlib.MAX_WBITS).decompress(body, MAX_BODY + 1)
+        except zlib.error as e:
+            raise OSError('the answer from %s is damaged (%s)' % (urllib.parse.urlsplit(url).hostname, e)) from e
+        if len(body) > MAX_BODY:
+            raise too_big
+    return body
+
+
 def http_get_bytes(url, params=None, headers=None, timeout=60):
     h = {'Accept-Encoding': 'gzip'}
     if headers:
         h.update(headers)
     with _open(url, params, h, timeout) as r:
-        body = _cut_short_as_oserror(r.read)
-        if (r.headers.get('Content-Encoding') or '').lower() == 'gzip':
-            body = _cut_short_as_oserror(gzip.decompress, body)
-        return body
+        return _body(r, url)
 
 
 def http_get_json(url, params=None, headers=None, timeout=60):
@@ -118,7 +139,7 @@ def http_post_json(url, body, timeout=60):
     data = json.dumps(body).encode('utf-8')
     with _open(url, None, {'Content-Type': 'application/json', 'Accept': 'application/json'},
                timeout, data) as r:
-        return json.loads(_cut_short_as_oserror(r.read).decode('utf-8'))
+        return json.loads(_body(r, url).decode('utf-8'))
 
 
 def http_get_text(url, params=None, headers=None, timeout=60):
