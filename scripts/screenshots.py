@@ -51,7 +51,7 @@ def own_window_id():
     cf.CFNumberGetValue.argtypes = [vp, ctypes.c_int, vp]
 
     def key(name):
-        return cf.CFStringCreateWithCString(None, name, 0x08000100)
+        return cf.CFStringCreateWithCString(None, name, 0x08000100)  # kCFStringEncodingUTF8
 
     def number(d, name):
         out = ctypes.c_long(0)

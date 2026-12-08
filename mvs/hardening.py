@@ -12,7 +12,7 @@ import os
 import re
 from datetime import date
 
-from . import macutil
+from . import fix_matrix, macutil
 
 SEVERITY_ORDER = {'Critical': 0, 'High': 1, 'Medium': 2, 'Low': 3}
 _STATUS_ORDER = {'fail': 0, 'warn': 1, 'unknown': 2, 'pass': 3}
@@ -228,7 +228,7 @@ def _updates(r, facts, today):
               'known holes for good.',
               ['%s: upgrade to the newest macOS this Mac supports. If it supports none that is still '
                'patched, plan to replace it.' % SOFTWARE_UPDATE],
-              ['open "x-apple.systempreferences:com.apple.Software-Update-Settings.extension"'])
+              ['open "%s"' % fix_matrix.SOFTWARE_UPDATE_URL])
     pending = facts.get('pending')
     if pending is not None:
         r.add('pending-updates', 'No updates are waiting to be installed', 'High', not pending,

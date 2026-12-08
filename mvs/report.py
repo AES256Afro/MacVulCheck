@@ -3,7 +3,7 @@ import csv
 import json
 from html import escape as e
 
-from . import fix_matrix, plural
+from . import fix_matrix, plural, virus_scan
 
 SEVERITIES = ('Critical', 'High', 'Medium', 'Low', 'Unknown')
 
@@ -94,18 +94,25 @@ def count_by_severity(findings):
     return counts
 
 
+# Virus detections and serious malware leads come first, then updates, which
+# leave room at the end for settings.
+_VIRUS_STEPS = 2
+_MALWARE_STEPS_UNTIL = 4
+_SETTING_STEPS_KEPT = 2
+
+
 def first_steps(result, limit=8):
     """The few actions that remove the most risk, in order."""
     steps = []
     virus = result.get('virus') or {}
-    for f in (virus.get('findings') or [])[:2]:
+    for f in (virus.get('findings') or [])[:_VIRUS_STEPS]:
         steps.append((f.get('severity') or 'High', f['title'], f['fix']))
     for f in ((result.get('malware') or {}).get('findings') or []):
-        if f['severity'] in ('Critical', 'High') and len(steps) < 4:
+        if f['severity'] in ('Critical', 'High') and len(steps) < _MALWARE_STEPS_UNTIL:
             steps.append((f['severity'], f['title'], f.get('fix') or ''))
     vuln = result.get('vulnerabilities') or {}
     for p in vuln.get('plan') or []:
-        if p['confidence'] == 'name' or len(steps) >= limit - 2:
+        if p['confidence'] == 'name' or len(steps) >= limit - _SETTING_STEPS_KEPT:
             continue
         if p['kev_count'] or p['worst_severity'] in ('Critical', 'High'):
             what = 'Update %s%s: closes %s%s' % (
@@ -122,17 +129,23 @@ def first_steps(result, limit=8):
 
 
 # ------------------------------------------------------------------- HTML ----
+_MATRIX_HEADERS = ['CVE', 'Severity', 'Product', 'Vulnerable', 'Fixed in', 'Action']
+
+
+def _severity_line(counts):
+    return ', '.join('<span class="%s">%d %s</span>' % (s, counts[s], s.lower())
+                     for s in ('Critical', 'High', 'Medium', 'Low'))
+
+
 def _summary(result):
     vuln = result.get('vulnerabilities')
     out = ['<div class="cards">']
     if vuln is not None:
         c = count_by_severity(vuln['findings'])
         kev = sum(1 for f in vuln['findings'] if f.get('kev'))
-        out.append('<div class="card"><b class="big">%d</b>open CVEs in %s<br>'
-                   '<span class="Critical">%d critical</span>, <span class="High">%d high</span>, '
-                   '<span class="Medium">%d medium</span>, <span class="Low">%d low</span>%s</div>'
+        out.append('<div class="card"><b class="big">%d</b>open CVEs in %s<br>%s%s</div>'
                    % (len(vuln['findings']), plural(len([p for p in vuln['plan'] if p['confidence'] != 'name']), 'product'),
-                      c['Critical'], c['High'], c['Medium'], c['Low'],
+                      _severity_line(c),
                       '<br><span class="kev">%d exploited in real attacks</span>' % kev if kev else ''))
     virus = result.get('virus')
     if virus is not None:
@@ -147,10 +160,8 @@ def _summary(result):
     if malware is not None:
         real = [f for f in malware['findings'] if f['severity'] != 'Info']
         c = count_by_severity(real)
-        out.append('<div class="card"><b class="big">%d</b>malware %s to review<br>'
-                   '<span class="Critical">%d critical</span>, <span class="High">%d high</span>, '
-                   '<span class="Medium">%d medium</span>, <span class="Low">%d low</span></div>'
-                   % (len(real), 'lead' if len(real) == 1 else 'leads', c['Critical'], c['High'], c['Medium'], c['Low']))
+        out.append('<div class="card"><b class="big">%d</b>malware %s to review<br>%s</div>'
+                   % (len(real), 'lead' if len(real) == 1 else 'leads', _severity_line(c)))
     hard = result.get('hardening')
     if hard is not None:
         fail = sum(1 for h in hard if h['status'] == 'fail')
@@ -247,7 +258,7 @@ def _vulnerabilities(vuln, meta):
                    'aria-label="Severity" onchange="mvsFilter()"><option value="">'
                    'All severities</option>%s</select><span id="shown" class="dim">%d shown</span></div>'
                    % (''.join('<option>%s</option>' % s for s in SEVERITIES), len(vuln['findings'])))
-        out.append(_table(['CVE', 'Severity', 'Product', 'Vulnerable', 'Fixed in', 'Action'],
+        out.append(_table(_MATRIX_HEADERS,
                           _matrix_rows(vuln['findings']), 'matrix'))
     else:
         out.append('<div class="box"><p>Empty: nothing to fix.</p></div>')
@@ -256,7 +267,7 @@ def _vulnerabilities(vuln, meta):
                    'the product map. They were matched to CVE records by name and publisher, which '
                    'can hit an unrelated product of the same name. Read the CVE before acting. '
                    'They are not counted above.</p>')
-        out.append(_table(['CVE', 'Severity', 'Product', 'Vulnerable', 'Fixed in', 'Action'],
+        out.append(_table(_MATRIX_HEADERS,
                           _matrix_rows(vuln['name_matches'])))
     return ''.join(out)
 
@@ -283,7 +294,7 @@ def _virus(virus):
     h = virus.get('history') or {}
     if h.get('available'):
         out.append('<p>XProtect Remediator: %s from %s in the last %d days, '
-                   'last at %s.</p>' % (plural(h.get('scans', 0), 'scan result'), plural(h.get('plugins', 0), 'plug-in'), h.get('days', 30),
+                   'last at %s.</p>' % (plural(h.get('scans', 0), 'scan result'), plural(h.get('plugins', 0), 'plug-in'), virus_scan.HISTORY_DAYS,
                                         e(h.get('last_scan') or 'unknown')))
     else:
         out.append('<p class="dim">XProtect Remediator history could not be read from the unified log%s.</p>'

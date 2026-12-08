@@ -142,10 +142,11 @@ def defender_state():
         return None
     data = macutil.run_json([mdatp, 'health', '--output', 'json'], timeout=60) or {}
     threats = macutil.run_json([mdatp, 'threat', 'list', '--output', 'json'], timeout=60) or []
+    realtime = data.get('realTimeProtectionEnabled')
+    if isinstance(realtime, dict):
+        realtime = realtime.get('value')
     return {'healthy': bool(data.get('healthy')),
-            'realtime': bool((data.get('realTimeProtectionEnabled') or {}).get('value')
-                             if isinstance(data.get('realTimeProtectionEnabled'), dict)
-                             else data.get('realTimeProtectionEnabled')),
+            'realtime': bool(realtime),
             'definitions': str(data.get('definitionsVersion') or ''),
             'threats': threats if isinstance(threats, list) else []}
 
@@ -232,10 +233,11 @@ def run_clam_scan(kind='quick', path='', timeout=3600):
     # folders under ~ that macOS privacy controls hide are errors. A run with
     # its definitions loaded still checked everything else.
     err = p.stderr.decode('utf-8', 'replace')
-    no_definitions = 'no supported database' in err.lower()
-    result['ok'] = p.returncode in (0, 1) or (p.returncode == 2 and not no_definitions
-                                               and (result['hits'] or "can't open" in err.lower()
-                                                    or 'access denied' in err.lower()))
+    low = err.lower()
+    no_definitions = 'no supported database' in low
+    unreadable = "can't open" in low or 'access denied' in low
+    partial = p.returncode == 2 and not no_definitions and bool(result['hits'] or unreadable)
+    result['ok'] = p.returncode in (0, 1) or partial
     if result['ok']:
         result['message'] = '%s.%s' % (plural(len(result['hits']), 'infected file'),
                                        ' Some folders could not be read.' if p.returncode == 2 else '')

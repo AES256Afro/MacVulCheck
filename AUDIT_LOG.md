@@ -92,6 +92,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | quality of life | 1 | 0 | 0 | 0 | yes |
 | 3 | readability | 1 | 10 | 10 | 0 | no |
 | 3 | new features | 2 | 1 | 1 | 0 | no |
+| 3 | readability | 2 | 10 | 10 | 0 | no |
 
 ### Stage 1 details
 
@@ -401,6 +402,14 @@ Readability #1 (independent review, 10 items, all applied; behaviour unchanged: 
 
 New features #2
 - The Go project's own CVE records name the package, not Go: vendor "Go standard library" or "Go toolchain", product "net/http", "crypto/tls", "cmd/go" (28 products, 82 records). 67 of them were never compared, as only `golang:go` was mapped. A product map entry can now name every product of a vendor (`('Go standard library', '*')`, key `vendor:*`); both stores look these up by key prefix (SQLite through the index with a `>= 'v:' AND < 'v;'` range). Go now sees 239 records instead of 172. Go 1.24.0 goes from 44 to 87 findings and 1.27.0 from 1 to 26; a read of the 26 found every range on the 1.27 line with a later fixed release. The real ranges also clear CVE-2024-24787 (fixed in 1.22.3), which a loose "golang go 1.22" entry had flagged on 1.27.4: on this Mac's snapshot that false positive is the only change. `golang:crypto`/`net` (the x/ modules, versioned apart) stay out. Tests `test_go_package_records_match_the_toolchain`, `test_every_product_key_finds_the_vendor_only` (the first fails on the old code).
+
+Readability #2 (independent review of report, fix_matrix, actions, hardening, macutil, virus_scan; 10 items applied; the demo and the real snapshot give byte-identical HTML, CSV and fix scripts before and after)
+- report: the Remediator history line read a `days` key nothing sets, with 30 as fallback; it now names `virus_scan.HISTORY_DAYS`. `first_steps` budget in named constants. The severity breakdown span list built once (`_severity_line`); matrix headers in `_MATRIX_HEADERS`.
+- fix_matrix: `is_brew_update` replaces the same three-part test in four places (with actions); `sh_quote` shared with actions, which had a copy; `_fill_method` split, the Software Update path in `_fill_softwareupdate`, both "fixed only in a newer ..." sentences from `_line_note`.
+- The Software Update pane URL is written once (`fix_matrix.SOFTWARE_UPDATE_URL`), not three times.
+- macutil: `read_plist` and `read_plist_list` share `_load_plist` and one error tuple.
+- virus_scan: the mdatp real-time value and the clamscan success rule spelled out in named steps; `ok` is now always a bool (it could hold the hit list).
+- New test `test_macos_fix_in_a_later_major_is_noted`, and the release-line test checks the whole sentence, so the merged sentence builder is pinned.
 
 ## Plan and milestones
 

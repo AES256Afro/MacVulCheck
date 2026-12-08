@@ -25,20 +25,22 @@ def brew_command(formula='', cask=''):
     return 'brew upgrade %s' % formula
 
 
+def is_brew_update(entry):
+    """A plan entry Homebrew updates; name-only matches are never run."""
+    return entry.get('method') == 'brew' and entry.get('confidence') != 'name'
+
+
 def brew_steps(plan):
     """(program, brew command) for every plan entry Homebrew updates."""
-    return [(e['product'], e['command']) for e in plan
-            if e.get('method') == 'brew' and e.get('command') and e.get('confidence') != 'name']
+    return [(e['product'], e['command']) for e in plan if is_brew_update(e) and e.get('command')]
 
 
 def combined_command(plan):
     """Every Homebrew update in the plan as one line: one "brew upgrade" for
     the formulae and one for the casks. ';' rather than '&&', so a cask that
     fails does not stop the formulae."""
-    formulae = [e['brew'] for e in plan if e.get('method') == 'brew' and e.get('brew')
-                and not e.get('cask') and e.get('confidence') != 'name']
-    casks = [e['cask'] for e in plan if e.get('method') == 'brew' and e.get('cask')
-             and e.get('confidence') != 'name']
+    formulae = [e['brew'] for e in plan if is_brew_update(e) and e.get('brew') and not e.get('cask')]
+    casks = [e['cask'] for e in plan if is_brew_update(e) and e.get('cask')]
     calls = []
     if formulae:
         calls.append('brew upgrade %s' % ' '.join(dict.fromkeys(formulae)))
@@ -179,29 +181,42 @@ def _max_version(versions):
     return best
 
 
+def _line_note(n, version, what, tail):
+    return '%d of these CVEs %s fixed only in %s, a newer %s. %s.' % (
+        n, 'is' if n == 1 else 'are', version, what, tail)
+
+
+def _updates_with_macos(entry, first):
+    return entry['component'] == 'os' or (first.get('source') != 'mas' and entry['product'] == 'Safari'
+                                          and (first.get('path') or '').startswith('/Applications/Safari'))
+
+
+def _fill_softwareupdate(entry):
+    steps = entry['steps']
+    entry['method'] = 'softwareupdate'
+    entry['command'] = 'open "%s"' % SOFTWARE_UPDATE_URL
+    steps.append('Open System Settings > General > Software Update and install what it offers, '
+                 'then restart.')
+    steps.append('Or in Terminal: sudo softwareupdate --install --all --restart')
+    if entry['component'] != 'os':
+        steps.append('Safari is updated together with macOS.')
+    if entry['target_version']:
+        steps.append('Done when %s shows %s or higher.' % (
+            'About This Mac' if entry['component'] == 'os' else 'Safari > About Safari',
+            entry['target_version']))
+    if entry['component'] == 'os' and entry['later_line_version']:
+        entry['line_note'] = _line_note(entry['later_line_count'], 'macOS ' + entry['later_line_version'],
+                                        'major release', 'Plan the upgrade')
+        steps.append(entry['line_note'])
+
+
 def _fill_method(entry, first):
+    if _updates_with_macos(entry, first):
+        _fill_softwareupdate(entry)
+        return
     steps = entry['steps']
     goal = ('to %s or later' % entry['target_version'] if entry['target_version']
             else 'to the current release')
-    if entry['component'] == 'os' or (first.get('source') != 'mas' and entry['product'] == 'Safari'
-                                      and (first.get('path') or '').startswith('/Applications/Safari')):
-        entry['method'] = 'softwareupdate'
-        entry['command'] = 'open "%s"' % SOFTWARE_UPDATE_URL
-        steps.append('Open System Settings > General > Software Update and install what it offers, '
-                     'then restart.')
-        steps.append('Or in Terminal: sudo softwareupdate --install --all --restart')
-        if entry['component'] != 'os':
-            steps.append('Safari is updated together with macOS.')
-        if entry['target_version']:
-            steps.append('Done when %s shows %s or higher.' % (
-                'About This Mac' if entry['component'] == 'os' else 'Safari > About Safari',
-                entry['target_version']))
-        if entry['component'] == 'os' and entry['later_line_version']:
-            n = entry['later_line_count']
-            entry['line_note'] = ('%d of these CVEs %s fixed only in macOS %s, a newer major release. '
-                                  'Plan the upgrade.' % (n, 'is' if n == 1 else 'are', entry['later_line_version']))
-            steps.append(entry['line_note'])
-        return
     if entry['confidence'] == 'name':
         steps.append('This match was made by name only. Open the CVE and confirm it is about '
                      'this program before acting.')
@@ -235,10 +250,8 @@ def _fill_method(entry, first):
         if '@' in formula and _pinned_formula(formula, depth):
             move = ' (brew install %s@%s)' % (formula.split('@')[0], '.'.join(
                 str(n) for n in _line(entry['later_line_version'], depth)))
-        n = entry['later_line_count']
-        entry['line_note'] = ('%d of these CVEs %s fixed only in %s, a newer release line. '
-                              'Plan the move to that line%s.' % (n, 'is' if n == 1 else 'are',
-                                                                 entry['later_line_version'], move))
+        entry['line_note'] = _line_note(entry['later_line_count'], entry['later_line_version'],
+                                        'release line', 'Plan the move to that line' + move)
         steps.append(entry['line_note'])
     if entry['no_fixed_version_count']:
         n = entry['no_fixed_version_count']
@@ -251,7 +264,7 @@ def _comment(text):
     return '# ' + re.sub(r'[\r\n]+', ' ', text)
 
 
-def _quote(text):
+def sh_quote(text):
     return "'%s'" % text.replace("'", "'\\''")
 
 
@@ -282,7 +295,7 @@ def render_fix_script(plan, hardening=(), generated=''):
             # Updating stays on the installed line; say what that leaves open.
             out.append(_comment(e['line_note']))
         if e['method'] == 'brew':
-            out.append('echo %s' % _quote('Updating ' + e['product']))
+            out.append('echo %s' % sh_quote('Updating ' + e['product']))
             out.append(e['command'])
         elif e['method'] in ('appstore', 'softwareupdate'):
             where = 'the App Store' if e['method'] == 'appstore' else 'Software Update'
@@ -291,7 +304,7 @@ def render_fix_script(plan, hardening=(), generated=''):
                 out.append(_comment('%s is already opened above; it updates this too.' % where))
                 continue
             opened.add(e['command'])
-            out.append('echo %s' % _quote('Opening %s for %s' % (where, e['product'])))
+            out.append('echo %s' % sh_quote('Opening %s for %s' % (where, e['product'])))
             out.append(e['command'])
         else:
             out.append('# No Homebrew or App Store package for this one. Do it by hand:')

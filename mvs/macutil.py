@@ -126,26 +126,27 @@ def run_json(args, timeout=120):
         return None
 
 
-def read_plist(path):
-    """A property list file (XML or binary) as a dict, or {} when unreadable."""
+_PLIST_ERRORS = (OSError, plistlib.InvalidFileException, xml.parsers.expat.ExpatError, ValueError, TypeError,
+                 AttributeError, OverflowError)
+
+
+def _load_plist(path, kind, empty):
     try:
         with open(path, 'rb') as f:
             data = plistlib.load(f)
-        return data if isinstance(data, dict) else {}
-    except (OSError, plistlib.InvalidFileException, xml.parsers.expat.ExpatError, ValueError, TypeError,
-            AttributeError, OverflowError):
-        return {}
+        return data if isinstance(data, kind) else empty
+    except _PLIST_ERRORS:
+        return empty
+
+
+def read_plist(path):
+    """A property list file (XML or binary) as a dict, or {} when unreadable."""
+    return _load_plist(path, dict, {})
 
 
 def read_plist_list(path):
     """A property list file whose top level is an array, or []."""
-    try:
-        with open(path, 'rb') as f:
-            data = plistlib.load(f)
-        return data if isinstance(data, list) else []
-    except (OSError, plistlib.InvalidFileException, xml.parsers.expat.ExpatError, ValueError, TypeError,
-            AttributeError, OverflowError):
-        return []
+    return _load_plist(path, list, [])
 
 
 def pref(domain, key, default=None):

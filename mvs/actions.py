@@ -18,7 +18,7 @@ from datetime import datetime
 from . import fix_matrix, macutil
 
 _PANE = 'x-apple.systempreferences:'
-SOFTWARE_UPDATE = ('Open Software Update', _PANE + 'com.apple.Software-Update-Settings.extension', False)
+SOFTWARE_UPDATE = ('Open Software Update', fix_matrix.SOFTWARE_UPDATE_URL, False)
 APP_STORE = ('Open App Store updates', fix_matrix.APP_STORE_UPDATES_URL, False)
 PRIVACY_SECURITY = ('Open Privacy & Security', _PANE + 'com.apple.settings.PrivacySecurity.extension', False)
 SHARING = ('Open Sharing settings', _PANE + 'com.apple.Sharing-Settings.extension', False)
@@ -69,7 +69,7 @@ def plan_action(entry):
     """Run: the entry's brew upgrade. Open: Software Update, the App Store, the
     vendor's site named in the steps, or the first CVE on the NVD site."""
     run = []
-    if entry.get('method') == 'brew' and entry.get('command') and entry.get('confidence') != 'name':
+    if fix_matrix.is_brew_update(entry) and entry.get('command'):
         run = [(entry['product'], entry['command'])]
     if entry.get('method') == 'softwareupdate':
         return _action(run, open=SOFTWARE_UPDATE)
@@ -124,18 +124,14 @@ def malware_action(finding):
 
 
 # ------------------------------------------------------------------- macOS --
-def _sh_quote(text):
-    return "'%s'" % text.replace("'", "'\\''")
-
-
 def shell_script(title, steps):
     """A script that shows each command before it runs it."""
-    lines = ['#!/bin/bash', "printf '\\033]0;%%s\\007' %s" % _sh_quote('MacVulCheck: ' + title),
-             'echo %s' % _sh_quote('MacVulCheck: ' + title)]
+    lines = ['#!/bin/bash', "printf '\\033]0;%%s\\007' %s" % fix_matrix.sh_quote('MacVulCheck: ' + title),
+             'echo %s' % fix_matrix.sh_quote('MacVulCheck: ' + title)]
     for i, (label, command) in enumerate(steps, 1):
         head = '[%d/%d] %s' % (i, len(steps), label) if len(steps) > 1 else label
-        lines += ['echo', 'echo %s' % _sh_quote(head), 'echo %s' % _sh_quote('> ' + command), command]
-    lines += ['echo', 'echo %s' % _sh_quote(
+        lines += ['echo', 'echo %s' % fix_matrix.sh_quote(head), 'echo %s' % fix_matrix.sh_quote('> ' + command), command]
+    lines += ['echo', 'echo %s' % fix_matrix.sh_quote(
         'Finished. Read the output above, then run the check again in MacVulCheck to confirm.')]
     # The script deletes itself so fix scripts do not pile up in the temp folder.
     lines.append('rm -f "$0"; rmdir "$(dirname "$0")" 2>/dev/null')

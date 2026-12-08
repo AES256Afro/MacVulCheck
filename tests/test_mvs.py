@@ -613,10 +613,18 @@ class FixPlan(unittest.TestCase):
         self.assertEqual((e['target_version'], e['later_line_version'], e['later_line_count']), ('', '3.16.0', 1))
         self.assertIn('to the current release', e['steps'][0])
         self.assertIn('(brew install python@3.16)', ' '.join(e['steps']))
-        self.assertIn('# 1 of these CVEs is fixed only in 3.16.0', fix_matrix.render_fix_script([e]))
+        self.assertIn('# 1 of these CVEs is fixed only in 3.16.0, a newer release line. Plan the move to that '
+                      'line (brew install python@3.16).', fix_matrix.render_fix_script([e]))
         # A plain formula does move lines when upgraded.
         found = match(cves, inv(app('python', '3.15.2', source='brew', brew='python')))['findings']
         self.assertEqual(fix_matrix.build_plan(found)[0]['target_version'], '3.16.0')
+
+    def test_macos_fix_in_a_later_major_is_noted(self):
+        cves = [cfg_cve('CVE-M1', ('cpe:2.3:o:apple:macos:*:*:*:*:*:*:*:*', {'ee': '26.1'})),
+                cfg_cve('CVE-M2', ('cpe:2.3:o:apple:macos:*:*:*:*:*:*:*:*', {'si': '15.0', 'ee': '15.7'}))]
+        e = fix_matrix.build_plan(match(cves, inv(os_info=SEQUOIA))['findings'])[0]
+        self.assertEqual(e['line_note'], '1 of these CVEs is fixed only in macOS 26.1, a newer major release. '
+                                         'Plan the upgrade.')
 
     def test_two_copies_are_two_plan_entries(self):
         cves = [cfg_cve('CVE-1', ('cpe:2.3:a:videolan:vlc_media_player:*:*:*:*:*:*:*:*', {'ee': '3.0.21'}))]
