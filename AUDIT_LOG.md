@@ -144,6 +144,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 5 | security | 3 | 5 | 5 | 0 | no |
 | 5 | code quality | 3 | 9 | 9 | 0 | no |
 | 5 | bugs | 4 | 4 | 4 | 0 | no |
+| 5 | security | 4 | 6 | 5 | 0 | no |
 
 ### Stage 1 details
 
@@ -647,6 +648,14 @@ Bugs #4 (independent review of the sweep 3 changes and the rest; reproductions r
 - An OSV `limit: "*"` event (the schema's "no limit") was read as a fix named `*`. Skipped now. In `test_packages_update_clears_every_range`.
 - Not changed: "credentials= option" loses the word after `=`; an `=` right after a credential word is rare in prose, and loosening it would let `password= hunter2` through.
 
+Security #4 (independent review of the whole repo; every finding reproduced by the reviewer; each test fails on the old code, the malware one by not finishing)
+- The malware scan's command-line patterns for Python one-liners, AppleScript password dialogs, AppleScript shell code and quarantine stripping had two `.*` each and were tried from every position: a 4 KB command line took 1 s and 36 KB did not finish in 2 minutes. Any process sets its own arguments, and the scan reads them from `ps`, launch plists, cron and shell profiles, so malware could stall the scan. The second part of each pattern is now a lookahead, and text past 8,192 characters is not matched. 100 KB of padding takes under 0.05 s. In `test_suspicious_commands`.
+- Open buttons on a report read from disk followed what the file said: an `update_hint` naming any site, and any `open "..."` command in a setting check (an App Store link, say). The site must now be one the product map names (`actions.MAP_SITES`) and a settings link one of the tool's own pages. In `test_settings`.
+- A ClamAV folder named like an option (`--remove=yes x`, from the saved choices file) reached clamscan as an option. The folder is passed as an absolute path. In `test_shell_script`.
+- Control characters in a program name (a terminal escape) reached the echo lines of the Terminal script and could redraw what the window shows. `macutil.strip_invisible` drops control characters as well as format characters, and the script strips its title and labels. In `test_shell_script`.
+- Noted, not changed: `matcher.clean_name` is quadratic, 5.6 s on a 64 KB name; names from system_profiler are at most 255 bytes, so only a hand-made `--inventory` snapshot can reach it.
+- Held: the AI settings file stores the address and the keychain reference apart, so an edited settings file can send a saved key to another address, and a hosted API may be given as `http://`. Binding the key to its address and requiring https change how a credential is stored and sent (see Held for approval).
+
 ## Stage 4: midpoint review
 
 ### What you might be missing
@@ -695,6 +704,7 @@ M6. Scheduled checks
 
 ## Held for approval
 - Keychain: `ai.protect_key` puts the AI API key on the `security` command line (visible in `ps` while it runs). The fix is to pass it on stdin with `security -i`. It changes how a credential is stored and has to be tested against the real login keychain. Approve the change and a test write of a dummy item?
-- Push: about 15 local commits on `main` (all of this audit) are not pushed to the public GitHub repo. Push them?
+- AI key and address: the settings file keeps the API address and the keychain reference separately, so anyone able to edit that file can make the next Explain send the saved key to another address, and a hosted API may be entered as `http://`, sending the key unencrypted. The fix is to store the address the key was saved for and drop the key when it differs, keep the keychain account equal to the provider, and refuse `http://` for anything but this Mac. It changes how a credential is stored and sent. Approve?
+- Push: 71 local commits on `main` (all of this audit) are not pushed to the public GitHub repo. Push them?
 
 ## Blocked (with reason)

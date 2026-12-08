@@ -194,7 +194,8 @@ def find_clamscan():
 def scan_targets(kind, path=''):
     home = os.path.expanduser('~')
     if kind == 'custom':
-        return [path]
+        # Absolute, so a folder named like an option ("--remove=yes x") stays a path to clamscan.
+        return [os.path.abspath(path)] if path else []
     if kind == 'full':
         return [home, '/Applications', '/Library/LaunchAgents', '/Library/LaunchDaemons', '/Users/Shared']
     return [os.path.join(home, d) for d in ('Downloads', 'Desktop', 'Library/LaunchAgents')] + \

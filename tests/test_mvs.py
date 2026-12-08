@@ -796,6 +796,11 @@ class Malware(unittest.TestCase):
                 '/bin/sh /Library/Scripts/backup.sh']
         for cmd in good:
             self.assertEqual(malware_scan.suspicious_command(cmd), '', cmd)
+        # A padded command line (any process sets its own arguments) must not stall the scan.
+        started = time.time()
+        for padded in ('python -c x ' * 3000, 'osascript display dialog ' * 2000, 'xattr -d com.apple.quarantine ' * 1000):
+            malware_scan.suspicious_command(padded)
+        self.assertLess(time.time() - started, 1)
 
     def test_filenames(self):
         cf = malware_scan.classify_filename
@@ -1532,6 +1537,12 @@ class FixActions(unittest.TestCase):
             'open "x-apple.systempreferences:com.apple.Software-Update-Settings.extension"']})
         self.assertEqual((os_check['run'], os_check['open']), ([], actions.SOFTWARE_UPDATE))
         self.assertIsNone(actions.setting_action({'id': 'no-such-check', 'commands': []})['open'])
+        # From a report on disk: only settings pages and map sites this tool knows are opened.
+        odd = actions.setting_action({'id': 'no-such-check', 'commands': ['open "macappstore://apps.apple.com/app/id1"']})
+        self.assertEqual((odd['run'], odd['open']), ([], None))
+        hinted = dict(self.GIT, method='manual', update_hint='Get it from evil.example/payload.pkg')
+        self.assertNotIn('evil', actions.plan_action(hinted)['open'][1])
+        self.assertIn('python.org', actions.MAP_SITES)
 
     def test_malware_and_virus(self):
         here = os.path.abspath(__file__)
@@ -1571,6 +1582,8 @@ class FixActions(unittest.TestCase):
         self.assertIn('brew upgrade a', lines)
         self.assertIn('sudo thing', lines)
         self.assertTrue(any('[2/2] B' in line for line in lines))
+        self.assertNotIn('\x1b', actions.shell_script('t\x1b]0;x', [('\x1b[1A\x1b[2Kfake', 'brew upgrade a')]))
+        self.assertEqual(virus_scan.scan_targets('custom', '--remove=yes x'), [os.path.abspath('--remove=yes x')])
 
 
 class FakeModelServer(BaseHTTPRequestHandler):

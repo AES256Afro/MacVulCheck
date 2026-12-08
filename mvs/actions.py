@@ -15,7 +15,7 @@ import subprocess
 import tempfile
 from datetime import datetime
 
-from . import fix_matrix, macutil, packages
+from . import fix_matrix, macutil, matcher, packages
 from .cve_fetcher import NVD_CVE_URL
 from .fix_matrix import sh_quote
 
@@ -60,7 +60,11 @@ SETTING_PAGES = {
 # The product map names the vendor's site in its update text ("from python.org").
 _SITE = re.compile(r'\bfrom ((?:[a-z0-9-]+\.)+[a-z]{2,}(?:/[a-z0-9._/-]*[a-z0-9/])?)', re.I)
 _CVE_ID = re.compile(r'^CVE-\d{4}-\d{4,}$')
-_OPEN_URL = re.compile(r'^open "((?:x-apple\.systempreferences|macappstore):[^"]+)"$')
+_OPEN_URL = re.compile(r'^open "([^"]+)"$')
+# What an Open button may lead to when the text came from a report on disk: the sites
+# the product map names, and the settings pages this tool itself links.
+MAP_SITES = {m.group(1).lower() for p in matcher.PRODUCTS for m in [_SITE.search(p['update'] or '')] if m}
+_KNOWN_PAGES = {fix_matrix.SOFTWARE_UPDATE_URL, fix_matrix.APP_STORE_UPDATES_URL}
 
 
 def _action(run=(), admin=False, open=None, caution=''):
@@ -79,7 +83,7 @@ def plan_action(entry):
     # Only the product map's own update text: steps also carry the app's name, which
     # the app's maker chooses ("Zoom from evil.example").
     m = _SITE.search(entry.get('update_hint') or '')
-    if m:
+    if m and m.group(1).lower() in MAP_SITES:
         site = m.group(1).lower()
         return _action(run, open=('Open %s' % site.split('/')[0], 'https://' + site, False))
     cves = [c for c in entry.get('cves') or [] if _CVE_ID.match(c)]
@@ -99,7 +103,8 @@ def setting_action(check):
     for command in check.get('commands') or []:
         m = _OPEN_URL.match(command.strip())
         if m:
-            page = page or ('Open System Settings', m.group(1), False)
+            if m.group(1) in _KNOWN_PAGES:
+                page = page or ('Open System Settings', m.group(1), False)
         else:
             run.append((check.get('title') or 'Change the setting', command))
     admin = any(c.lstrip().startswith('sudo ') for _label, c in run)
@@ -134,9 +139,11 @@ def malware_action(finding):
 # ------------------------------------------------------------------- macOS --
 def shell_script(title, steps):
     """A script that shows each command before it runs it."""
+    title = macutil.strip_invisible(title)
     lines = ['#!/bin/bash', "printf '\\033]0;%%s\\007' %s" % sh_quote('MacVulCheck: ' + title),
              'echo %s' % sh_quote('MacVulCheck: ' + title)]
     for i, (label, command) in enumerate(steps, 1):
+        label = macutil.strip_invisible(label)
         head = '[%d/%d] %s' % (i, len(steps), label) if len(steps) > 1 else label
         lines += ['echo', 'echo %s' % sh_quote(head), 'echo %s' % sh_quote('> ' + command), command]
     lines += ['echo', 'echo %s' % sh_quote(
