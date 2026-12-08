@@ -534,7 +534,7 @@ def unused_stamp(out_dir, stamp):
 def _open_findings(result):
     vuln = result.get('vulnerabilities')
     findings = vuln.get('findings') if isinstance(vuln, dict) else None
-    return {(f.get('cve_id'), f.get('product')) for f in findings or []
+    return {(f.get('cve_id'), f.get('product')) for f in (findings if isinstance(findings, list) else [])
             if isinstance(f, dict) and isinstance(f.get('cve_id'), str) and isinstance(f.get('product'), str)}
 
 
@@ -547,11 +547,8 @@ def compare_with_previous(out_dir, result):
         return None
     meta = result['meta']
     for path in report_files(out_dir):
-        try:
-            old = macutil.load_json(path)
-        except (OSError, ValueError):
-            continue
-        old_meta = old.get('meta') if isinstance(old, dict) else None
+        old = macutil.load_json_dict(path)
+        old_meta = old.get('meta')
         if not isinstance(old_meta, dict) or not isinstance(old.get('vulnerabilities'), dict):
             continue
         # A demo or snapshot run next to a live one would show every CVE as new or gone.

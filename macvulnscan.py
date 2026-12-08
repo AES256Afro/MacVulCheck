@@ -397,6 +397,7 @@ def execute(args):
         # A report saying "nothing urgent" would read as a clean bill of health.
         raise RuntimeError('nothing could be checked' + (': ' + ' '.join(notes) if notes else ''))
 
+    macutil.refuse_user_links(args.out)
     os.makedirs(args.out, exist_ok=True)
     result['meta']['since_last'] = report.compare_with_previous(args.out, result)
     stamp = report.unused_stamp(args.out, datetime.now().strftime('%Y%m%d-%H%M%S'))

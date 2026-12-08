@@ -3,6 +3,7 @@
 Skipped where no window server is reachable (an SSH session, a sandbox).
 """
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -14,8 +15,9 @@ import macvulnscan  # noqa: E402
 
 try:
     import tkinter as tk
+    from mvs import gui
 except ImportError:  # a Python built without Tk
-    tk = None
+    tk = gui = None
 
 
 class Window(unittest.TestCase):
@@ -30,7 +32,14 @@ class Window(unittest.TestCase):
         self.addCleanup(self.root.destroy)
 
     def test_demo_result_fills_the_window(self):
-        from mvs import gui
+        # The window reads its settings and the newest report from the checkout's own
+        # data and reports folders; an empty folder keeps this Mac's files out of it.
+        folder = tempfile.mkdtemp(dir=os.environ.get('TMPDIR'))
+        self.addCleanup(shutil.rmtree, folder)
+        for name in ('DATA', 'REPORTS'):
+            patcher = mock.patch.object(gui, name, folder)
+            patcher.start()
+            self.addCleanup(patcher.stop)
         app = gui.App(self.root)
         app.active = True
         with tempfile.TemporaryDirectory() as out:

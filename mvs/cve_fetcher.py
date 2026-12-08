@@ -21,7 +21,7 @@ import zlib
 from datetime import datetime
 from functools import lru_cache
 
-from . import netutil
+from . import macutil, netutil
 from .versioncmp import parse_cpe
 
 FEED_URL = 'https://nvd.nist.gov/feeds/json/cve/2.0/nvdcve-2.0-%s'
@@ -293,6 +293,9 @@ class CveStore:
 
     def __init__(self, path):
         d = os.path.dirname(os.path.abspath(path))
+        # SQLite follows links and makes -wal and -shm files beside the database.
+        for name in (d, path, path + '-wal', path + '-shm', path + '-journal'):
+            macutil.refuse_user_links(name)
         os.makedirs(d, exist_ok=True)
         self.path = path
         self.db = sqlite3.connect(path)
@@ -393,7 +396,8 @@ class CveStore:
 # ------------------------------------------------------------------ feeds ----
 def _text_chunks(path, digest):
     decoder = codecs.getincrementaldecoder('utf-8')()
-    with gzip.open(path, 'rb') as f:
+    # The download folder is the user's; a pipe renamed over the file would block here.
+    with macutil.open_regular(path) as raw, gzip.GzipFile(fileobj=raw) as f:
         while True:
             block = f.read(1 << 20)
             if not block:
@@ -499,6 +503,7 @@ class FeedSync:
             self.store.set_source(name, sha, known['records'])
             self.store.commit()
             return
+        macutil.refuse_user_links(self.work_dir)
         os.makedirs(self.work_dir, exist_ok=True)
         path = os.path.join(self.work_dir, 'nvdcve-2.0-%s.json.gz' % name)
         size_mb = int(meta.get('gzSize') or 0) / 1048576.0

@@ -195,7 +195,7 @@ Apple patches the current macOS and the two releases before it. A Mac on an olde
 python3 -m unittest discover -s tests
 ```
 
-152 tests, no network or particular Mac state needed. The model client tests talk to a fake server on 127.0.0.1. The window tests are skipped on a Python without tkinter, and the test that opens the window on the demo data is skipped where no window server is reachable (SSH, a sandbox).
+159 tests, no network or particular Mac state needed. The model client tests talk to a fake server on 127.0.0.1. The window tests are skipped on a Python without tkinter, and the test that opens the window on the demo data is skipped where no window server is reachable (SSH, a sandbox).
 
 ## Layout
 

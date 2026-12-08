@@ -38,10 +38,37 @@ def app_home():
     return home
 
 
+def user_link(path):
+    """The first part of path that is a link someone other than root made, or ''.
+    /var, /tmp and /etc are links too, but root's."""
+    current = ''
+    for part in os.path.abspath(path).split('/')[1:]:
+        current += '/' + part
+        try:
+            st = os.lstat(current)
+        except OSError:
+            return ''
+        if stat.S_ISLNK(st.st_mode) and st.st_uid != 0:
+            return current
+    return ''
+
+
+def refuse_user_links(path):
+    """Run as root, refuse a path that goes through a link its user could have planted:
+    the data and reports folders are the user's, so a linked folder or file would let
+    them aim root's writes at /etc or /Library."""
+    if is_root():
+        link = user_link(path)
+        if link:
+            raise OSError('%s is a link that another account can change; not writing through it as root'
+                          % link)
+
+
 def new_file(path, binary=False, perms=0o666, **kwargs):
     """open(path, 'w') that replaces whatever is at path instead of writing through it.
     A check run as root (sudo) can write into a folder its user controls, where a
     link planted under the file's name would otherwise make root overwrite its target."""
+    refuse_user_links(os.path.dirname(os.path.abspath(path)))
     if os.path.lexists(path) and not os.path.isdir(path):
         os.unlink(path)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0), perms)
@@ -51,8 +78,9 @@ def new_file(path, binary=False, perms=0o666, **kwargs):
 def load_json(path, max_size=64 << 20, named=False):
     """json.load of a regular file at most max_size bytes. JSON nested too deep to
     parse is a ValueError like any other bad file, not a RecursionError that ends
-    the run: the files read this way sit in folders their user can write. named:
-    the person gave this path themselves, so a pipe (--inventory /dev/stdin) is fine."""
+    the run: the files read this way sit in folders their user can write. named: the
+    person gave this path themselves, so it is opened as given, a pipe included
+    (--inventory /dev/stdin), with no size limit."""
     opened = open(path, encoding='utf-8') if named else \
         open_regular(path, binary=False, max_size=max_size, encoding='utf-8')
     with opened as f:
@@ -72,6 +100,7 @@ def load_json_dict(path):
     except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
+
 
 def open_regular(path, binary=True, max_size=None, **kwargs):
     """open(path) for reading that refuses anything but a regular file. Opening a

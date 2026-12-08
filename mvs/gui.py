@@ -84,11 +84,8 @@ def save_choices(data_dir, choices):
 def latest_report():
     """The newest JSON report in the reports folder, or None."""
     for path in report.report_files(REPORTS):
-        try:
-            data = macutil.load_json(path)
-        except (OSError, ValueError):
-            continue
-        if isinstance(data, dict) and isinstance(data.get('meta'), dict):
+        data = macutil.load_json_dict(path)
+        if isinstance(data.get('meta'), dict):
             return path, data
     return None
 
@@ -372,7 +369,8 @@ class App:
                 'packages': bool(self.packages.get())}
 
     def _restore_choices(self, saved):
-        for key, value in (saved.get('parts') or {}).items():
+        parts = saved.get('parts')
+        for key, value in (parts.items() if isinstance(parts, dict) else ()):
             if key in self.parts and isinstance(value, bool):
                 self.parts[key].set(value)
         if saved.get('scan') in ('', 'quick', 'full', 'custom'):

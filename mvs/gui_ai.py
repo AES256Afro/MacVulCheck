@@ -169,7 +169,7 @@ class AiPanel:
                 key = ''
                 self.unreadable.add(p)
         self.key.set(key)
-        self.remember.set(conf.get('remember', True))
+        self.remember.set(conf.get('remember', True) is not False)
         self.url_entry.configure(state='disabled' if p == 'anthropic' else 'normal')
         self.find_button.configure(state='normal' if p == 'local' else 'disabled')
         self.key_entry.configure(state='disabled' if p == 'local' else 'normal')

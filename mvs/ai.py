@@ -122,7 +122,14 @@ _SECRETS = [re.compile(p) for p in (
     r'(?i)(\b[a-z0-9]{1,40}(?:_[a-z0-9]{1,40}){0,6}_(?:key|token|secret|password)[ \t]+)'
     r'(?=[^\s]{0,200}\d)[A-Za-z0-9/+=_-]{16,}',
     r'(?i)([?&]sig=)[^&\s"\']+',
-    r'(?i)((?:^|\s)--?(?:api[_-]?key|token|secret|password|passwd|pwd|auth)[ \t]+)' + _VALUE,
+    # Any option named for a secret: --auth-token, --client-secret, --passphrase, --authtoken (ngrok).
+    # The word must stand alone in the option name, so --passive and --keychain stay.
+    r'(?i)((?:^|\s)--?(?:[a-z0-9-]{0,30}[-_])?(?:api[_-]?key|authtoken|token|secret|pass(?:word|phrase)?|passwd'
+    r'|pwd|auth|key)(?:[-_][a-z0-9-]{0,30})?(?:[ \t]+|=))' + _VALUE,
+    r'(?i)(\b(?:\w{0,40}_)?pass[ \t]*=[ \t]*)' + _VALUE,
+    r'(\bdocker\b[^|;\n]{0,200}?\slogin\b[^|;\n]{0,200}?\s-p[ \t]+)\S+',
+    r'(\bvault\s+login\s+(?:-\S+\s+){0,10})\S+',
+    r'(hooks\.slack\.com/services/)\S+',
     r'(://[^/\s:@]{1,200}:)[^@\s/]{1,200}(?=@)',
     r'((?:^|\s)(?:-b|--cookie)[ \t=]*["\']?)(?=[^\s=;"\']{1,100}=)[^\s"\']+',
     r'((?:^|\s)(?:-u|--user)[ \t=]*[^\s:]{1,200}:)\S+',
@@ -131,7 +138,7 @@ _SECRETS = [re.compile(p) for p in (
     r'(\bredis-cli\b[^|;\n]{0,200}?\s-a[ \t]+)\S+',
     r'(-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----)[^-]{0,10000}(?:-----END [A-Z ]{0,40}PRIVATE KEY-----)?',
     r'()\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[abposr]-[A-Za-z0-9-]{10,}'
-    r'|glpat-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{35})',
+    r'|glpat-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{35}|npm_[A-Za-z0-9]{36}|hvs\.[A-Za-z0-9_-]{20,})',
 )]
 # Another account's folder names that person.
 _OTHER_HOME = re.compile(r'(?i)/Users/(?!Shared(?:/|\b))[^/\s"\']+')
@@ -192,7 +199,7 @@ class OpenAIStyleClient:
             if e.code in (401, 403):
                 raise ModelError('%s refused the request (HTTP %d): check the API key.' % (self.base, e.code)) from e
             raise ModelError('%s answered HTTP %d: %s' % (self.base, e.code, detail)) from e
-        except (urllib.error.URLError, OSError) as e:
+        except (OSError, *netutil.CUT_SHORT) as e:
             raise ModelError('Could not reach %s (%s). Is the server running?'
                              % (self.base, getattr(e, 'reason', e))) from e
 

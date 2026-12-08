@@ -45,6 +45,12 @@ def pypi_name(name):
     return re.sub(r'[-_.]+', '-', name).lower()
 
 
+def _plain(text):
+    # A name with control characters could redraw the terminal it is printed in; no
+    # real package has one.
+    return isinstance(text, str) and bool(text) and macutil.strip_invisible(text) == text
+
+
 def python_packages(patterns=PYTHON_DIRS):
     out = []
     for folder in sorted({f for p in patterns for f in glob.glob(p)}):
@@ -54,7 +60,7 @@ def python_packages(patterns=PYTHON_DIRS):
             continue
         for entry in names:
             m = _DIST_INFO.match(entry)
-            if m:
+            if m and _plain(entry):
                 out.append({'ecosystem': 'PyPI', 'name': pypi_name(m.group('name')),
                             'version': m.group('version'), 'location': folder})
     return _dedupe(out)
@@ -73,7 +79,7 @@ def node_packages(folders=NODE_DIRS):
                 if entry.startswith('@') else [entry]
             for sub in subs:
                 info = macutil.load_json_dict(os.path.join(folder, sub, 'package.json'))
-                if isinstance(info.get('name'), str) and isinstance(info.get('version'), str):
+                if _plain(info.get('name')) and _plain(info.get('version')):
                     out.append({'ecosystem': 'npm', 'name': info['name'], 'version': info['version'],
                                 'location': folder})
     return _dedupe(out)
