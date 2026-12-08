@@ -31,6 +31,7 @@ th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);verti
 th{font-size:12px;color:var(--dim);font-weight:600;white-space:nowrap}
 tr:last-child td{border-bottom:0}
 td.n{white-space:nowrap}
+table:not(.cmds) td:last-child:not(.n){min-width:18em}
 .wrap{overflow-x:auto}
 code,pre{font:12.5px ui-monospace,Menlo,monospace;background:var(--code);border-radius:4px}
 code{padding:1px 5px;word-break:break-word}pre{padding:8px 10px;white-space:pre-wrap;word-break:break-word;margin:6px 0}

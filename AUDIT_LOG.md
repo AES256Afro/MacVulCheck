@@ -113,6 +113,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | readability | 4 | 10 | 10 | 0 | no |
 | 3 | optimization | 5 | 0 | 0 | 0 | yes |
 | 3 | usability | 6 | 1 | 1 | 0 | no |
+| 3 | visual | 6 | 1 | 1 | 0 | no |
 
 ### Stage 1 details
 
@@ -494,6 +495,9 @@ Optimization #5: clean. The offline check of this Mac's snapshot runs in 0.6 s e
 
 Usability #6
 - The CLI's error paths, which earlier sweeps had not walked: a missing `--inventory` file printed Python's "[Errno 2] No such file or directory" and a broken one printed the JSON parser's message, neither saying which option or file was at fault. `load_snapshot` now says "cannot read the inventory snapshot FILE: reason" and "FILE is not valid JSON (...)", and the not-a-snapshot message names the file. `test_snapshot_shapes_are_settled` checks all three (fails on the old code). The other paths read well: every part skipped, `--demo` with `--skip vulnerabilities`, `--scan custom` without a path, a missing `--scan-path`, and an empty data folder with `--no-network`.
+
+Visual #6
+- The HTML report at phone width (375 px), which earlier sweeps had not looked at. The page itself does not scroll sideways (tables scroll inside their own frames), but in the fix matrix tables the "How" column was squeezed to about 114 px, so each row was up to 699 px tall, several screens per product. The last column of every prose table now has a minimum width of 18em (the commands table and number cells are left alone): matrix rows are at most 258 px, findings rows 153 px. At desktop width the matrix is unchanged and the findings table's tallest row drops from 132 to 111 px.
 
 ## Plan and milestones
 
