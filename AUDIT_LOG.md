@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 1
-Current category / sweep: design #6
+Current category / sweep: design #7
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -37,6 +37,10 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 1 | quality of life | 5 | 1 | 1 | 0 | no |
 | 1 | function | 5 | 1 | 1 | 0 | no |
 | 1 | usability | 5 | 1 | 1 | 0 | no |
+| 1 | design | 6 | 3 | 3 | 0 | no |
+| 1 | quality of life | 6 | 1 | 1 | 0 | no |
+| 1 | function | 6 | 1 | 1 | 0 | no |
+| 1 | usability | 6 | 0 | 0 | 0 | yes |
 
 ### Stage 1 details
 
@@ -117,6 +121,19 @@ Function #5
 
 Usability #5
 - With ClamAV missing, Quick, Full and One folder could still be picked and only produced "not installed" at the end. They are greyed out and the choice falls back to No scan; the install hint stays below.
+
+Design #6 (Fix plan, Other findings and AI help at 1060x760)
+- Group rows in the Fix plan ("Update with Homebre", "Update through Softw") were cut off because they sit in the Program column. The window uses short group names (Homebrew, App Store, Software Update, By hand, By name only); the report keeps the long ones. Test `test_every_plan_group_has_a_short_title`.
+- The "Exploited" heading was cut off. Column widths changed to 170/85/100/50/70/80.
+- The note under the one-command box ran to four lines, was clipped, and squeezed the Commands list to nothing. It is two lines now: what the command updates and how many programs need another way. (Stacking the four step buttons in one column was tried and dropped: it made the Commands list vanish at the minimum size.)
+
+Quality of life #6
+- `--scan-path` without `--scan` was silently ignored; it now means `--scan custom`. A missing scan path and `--skip` of every part are refused up front instead of running a check that does nothing. Test `test_argument_checks`.
+
+Function #6
+- Selecting a group row after a program kept the previous program's steps on screen and its buttons live, though they then did nothing. The detail resets and the buttons grey out (checked in a live window).
+
+Usability #6: clean (Explain with no model chosen is valid for LM Studio, which answers with its loaded model).
 
 ## Plan and milestones
 

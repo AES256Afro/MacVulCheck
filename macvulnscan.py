@@ -67,6 +67,12 @@ def parse_args(argv=None):
     out.add_argument('-v', '--verbose', action='store_true', help='show progress details')
     out.add_argument('--version', action='version', version='MacVulCheck ' + __version__)
     args = p.parse_args(argv)
+    if args.scan_path and not args.scan:  # a path alone can only mean a scan of that path
+        args.scan = 'custom'
+    if args.scan_path and args.scan == 'custom' and not os.path.exists(args.scan_path):
+        p.error('--scan-path %s does not exist' % args.scan_path)
+    if set(args.skip or []) >= {'vulnerabilities', 'virus', 'malware', 'hardening'}:
+        p.error('every part is skipped, so there is nothing to check')
     if args.scan == 'custom' and not args.scan_path:
         p.error('--scan custom needs --scan-path')
     if args.demo and args.inventory:

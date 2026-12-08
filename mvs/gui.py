@@ -27,6 +27,11 @@ HERE = macutil.app_home()
 REPORTS = os.path.join(HERE, 'reports')
 DATA = os.path.join(HERE, 'data')
 
+# The group row sits in the Program column, so the report's longer titles would be cut off.
+SHORT_GROUPS = {'Update with Homebrew': 'Homebrew', 'Update through the App Store': 'App Store',
+                'Update through Software Update': 'Software Update', 'Update by hand': 'By hand',
+                'Matched by name only: check before acting': 'By name only'}
+
 SEV_COLORS = {'Critical': '#a8071a', 'High': '#c2410c', 'Medium': '#946200', 'Low': '#3f6212',
               'Info': '#5d6878', 'Unknown': '#5d6878'}
 SEV_RANK = {'Critical': 0, 'High': 1, 'Medium': 2, 'Low': 3, 'Info': 4, 'Unknown': 5}
@@ -430,10 +435,10 @@ class App:
         self.tabs.add(tab, text='Fix plan')
         wrapping_label(tab, 'One update usually closes many CVEs. Select a program to see how to update it.'
                        ).pack(anchor='w', fill='x', pady=(0, 6))
-        # Fixed columns sum to 370 so all six fit the narrowest window (960 wide).
-        self.plan_tree = self._tree(tab, [('product', 'Program', 180, True), ('installed', 'Installed', 90, False),
-                                          ('target', 'Update to', 110, False), ('cves', 'CVEs', 50, False),
-                                          ('worst', 'Worst', 70, False), ('kev', 'Exploited', 70, False)],
+        # Fixed columns sum to 385 so all six, and their headings, fit the minimum window width.
+        self.plan_tree = self._tree(tab, [('product', 'Program', 170, True), ('installed', 'Installed', 85, False),
+                                          ('target', 'Update to', 100, False), ('cves', 'CVEs', 50, False),
+                                          ('worst', 'Worst', 70, False), ('kev', 'Exploited', 80, False)],
                                     height=7, expand=False)
         self.plan_tree.tag_configure('group', font=(UI_FONT, 13, 'bold'), background='#eef1f5',
                                      foreground='#1f2937')
@@ -716,7 +721,8 @@ class App:
         plan = (result.get('vulnerabilities') or {}).get('plan') or []
         groups = fix_matrix.plan_groups(plan)
         for title, entries in groups:
-            self.plan_tree.insert('', 'end', tags=('group',), values=('%s (%d)' % (title, len(entries)),))
+            self.plan_tree.insert('', 'end', tags=('group',),
+                                  values=('%s (%d)' % (SHORT_GROUPS.get(title, title), len(entries)),))
             for p in entries:
                 iid = self.plan_tree.insert('', 'end', tags=(p['worst_severity'],), values=(
                     '    ' + p['product'], p['installed_version'], p['target_version'] or 'current release',
@@ -745,10 +751,11 @@ class App:
         rest = [p['product'] for p in plan if p.get('method') != 'brew' and p.get('confidence') != 'name']
         note = []
         if count:
-            note.append('Updates %s. Paste it into Terminal, or press "Run all". Casks of apps '
-                        'that are open may ask you to quit them first.' % plural(count, 'program'))
+            # Two lines at most: a longer note pushes the Commands list out of a short window.
+            note.append('Updates %s. Apps that are open may ask to be quit first.' % plural(count, 'program'))
         if rest:
-            note.append('Not covered, update another way (Fix plan above): %s.' % ', '.join(rest))
+            note.append('%s more %s another way (see above).' % (
+                len(rest), 'updates' if len(rest) == 1 else 'update'))
         self.all_note.set(' '.join(note))
 
         self.find_tree.delete(*self.find_tree.get_children())
@@ -785,7 +792,10 @@ class App:
     def plan_selected(self, _event=None):
         sel = self.plan_tree.selection()
         p = self.plan_rows.get(sel[0]) if sel else None
-        if not p:
+        if not p:  # a group heading: leave no buttons live from the row picked before
+            self._set_text(self.plan_detail, [('Select a program above.', None)])
+            for b in (self.copy_one_button, self.run_one_button, self.open_one_button, self.explain_plan_button):
+                b.configure(state='disabled')
             return
         chunks = [('- %s\n' % s, None) for s in p.get('steps') or []]
         chunks.append(('CVEs: %s' % ', '.join(p.get('cves') or []), None))

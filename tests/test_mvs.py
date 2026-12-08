@@ -672,6 +672,17 @@ class CommandLine(unittest.TestCase):
             self.assertIsNone(data['malware'])  # host checks do not run on sample data
             self.assertIn('Demo run', buf.getvalue())
 
+    def test_argument_checks(self):
+        import io
+        from contextlib import redirect_stderr
+        import macvulnscan
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(macvulnscan.parse_args(['--scan-path', folder]).scan, 'custom')
+        for argv in (['--scan-path', '/no/such/folder'],
+                     ['--skip=vulnerabilities', '--skip=virus', '--skip=malware', '--skip=hardening']):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                macvulnscan.parse_args(argv)
+
 
 class FixActions(unittest.TestCase):
     GIT = {'product': 'git', 'component': 'app', 'confidence': 'mapped', 'method': 'brew', 'brew': 'git',
@@ -1022,6 +1033,9 @@ class Window(unittest.TestCase):
 
     def test_parts_not_run_are_left_out(self):
         self.assertEqual(gui.summarize({'vulnerabilities': None, 'virus': None}), {})
+
+    def test_every_plan_group_has_a_short_title(self):
+        self.assertEqual(set(t for _, t in fix_matrix.PLAN_GROUPS), set(gui.SHORT_GROUPS))
 
     def test_took_text(self):
         self.assertEqual(gui.took_text(44.6), '45 s')
