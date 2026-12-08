@@ -481,6 +481,41 @@ class Malware(unittest.TestCase):
         self.assertEqual(h['blocked_security'], [('0.0.0.0', 'swscan.apple.com')])
         self.assertEqual(h['redirected'], [('6.6.6.6', 'www.paypal.com')])
 
+    def _scan_files(self, layout):
+        """Run the ransomware and hot-file checks over a fake home folder."""
+        home = tempfile.mkdtemp()
+        for rel in layout:
+            path = os.path.join(home, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'wb') as f:
+                f.write(b'x')
+        old = malware_scan.HOME
+        malware_scan.HOME = home
+        try:
+            s = malware_scan.MalwareScanner()
+            s.check_ransomware()
+            s.check_hot_files(set())
+        finally:
+            malware_scan.HOME = old
+        s.home = home
+        return s
+
+    def test_ransomware_traces(self):
+        s = self._scan_files(['Desktop/HOW_TO_DECRYPT.txt', 'Documents/README_DECRYPT_FILES.html'] +
+                             ['Documents/r%d.docx.lockbit' % i for i in range(5)])
+        titles = [f['title'] for f in s.findings if f['category'] == 'Ransomware']
+        self.assertEqual(len(titles), 2, titles)
+        self.assertTrue(all(f['severity'] == 'Critical' for f in s.findings if f['category'] == 'Ransomware'))
+        self.assertGreaterEqual(s.stats['files'], 7)
+        self.assertFalse([n for n in s.notes if 'failed' in n])
+
+    def test_clean_home_has_no_leads(self):
+        s = self._scan_files(['Desktop/notes.txt', 'Documents/report.pdf', 'Downloads/setup.dmg',
+                              'Downloads/invoice.pdf.app/Contents/x'])
+        # /tmp and /Users/Shared are real folders here; only the fake home is under test.
+        mine = [f['title'] for f in s.findings if (f.get('path') or '').startswith(s.home)]
+        self.assertEqual(mine, ['Disguised app: invoice.pdf.app'])
+
     def test_proxy(self):
         p = malware_scan.parse_scutil_proxy('<dictionary> {\n  HTTPEnable : 1\n  HTTPProxy : 10.0.0.5\n}')
         self.assertEqual((p['HTTPEnable'], p['HTTPProxy']), ('1', '10.0.0.5'))

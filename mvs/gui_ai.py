@@ -16,6 +16,8 @@ from tkinter import ttk
 from . import ai, macutil, matcher
 from .cve_fetcher import CveStore
 
+INK = '#1c2330'  # the window's text colour; see gui.INK
+
 PROVIDER_LABELS = (('local', 'Local model (LM Studio, Ollama)'),
                    ('openai', 'OpenAI-style API (OpenAI, OpenRouter, Groq, ...)'),
                    ('anthropic', 'Claude API (Anthropic)'))
@@ -108,7 +110,7 @@ class AiPanel:
         self.save_button.pack(side='left', padx=8)
         ttk.Button(row, text='Open saved mappings', command=self.open_saved).pack(side='left')
         self.out = tk.Text(tab, width=1, height=7, wrap='word', relief='flat', padx=8, pady=6, font=self.font,
-                           background='#f6f7f9', foreground='#1c2330', borderwidth=0)
+                           background='#f6f7f9', foreground=INK, borderwidth=0)
         self.out.pack(fill='x', pady=(8, 0))
         self.out.tag_configure('head', font=(self.font[0], self.font[1], 'bold'))
         self._write([('Select a program, then press Suggest mapping. Orange rows already match CVE '
@@ -369,7 +371,8 @@ class AiPanel:
         win.title('Explain: %s' % title[:70])
         win.geometry('680x440')
         win.transient(self.root)
-        text = tk.Text(win, wrap='word', relief='flat', padx=12, pady=10, font=self.font)
+        text = tk.Text(win, wrap='word', relief='flat', padx=12, pady=10, font=self.font,
+                       background='#ffffff', foreground=INK)
         text.pack(fill='both', expand=True)
         bar = ttk.Frame(win, padding=8)
         bar.pack(fill='x')

@@ -121,7 +121,7 @@ def findings_rows(result):
 
 def open_path(path):
     if path and os.path.exists(path):
-            subprocess.Popen([macutil.tool('open'), path])
+        subprocess.Popen([macutil.tool('open'), path])
 
 
 def open_in_editor(path):
@@ -154,6 +154,7 @@ class App:
         style.configure('Treeview', rowheight=24)
         self._build()
         root.protocol('WM_DELETE_WINDOW', self.on_close)
+        self._bind_keys()
         self.refresh_database_label()
         last = latest_report()
         if last:
@@ -162,6 +163,13 @@ class App:
         else:
             self.status.set('No check has run yet. Choose what to check and press Run check.')
         root.after(100, self.pump)
+
+    def _bind_keys(self):
+        # Command-R runs the check and Command-1 to 5 pick a tab, as in other Mac apps.
+        self.root.bind_all('<Command-r>', lambda e: self.run_check())
+        self.root.bind_all('<Command-o>', lambda e: open_path(self.paths.get('html')))
+        for i in range(5):
+            self.root.bind_all('<Command-Key-%d>' % (i + 1), lambda e, i=i: self.tabs.select(i))
 
     # ---------------------------------------------------------------- layout --
     def _build(self):
@@ -249,7 +257,7 @@ class App:
         ttk.Label(box, text='API key. Only the hashes of flagged files are sent.',
                   style='Dim.TLabel', wraplength=260, justify='left').pack(anchor='w', pady=(4, 0))
 
-        self.run_button = ttk.Button(left, text='Run check', style='Run.TButton', command=self.run_check)
+        self.run_button = ttk.Button(left, text='Run check  \u2318R', style='Run.TButton', command=self.run_check)
         self.run_button.pack(fill='x', pady=(14, 4))
         self.demo_button = ttk.Button(left, text='Try it on sample data', command=self.run_demo)
         self.demo_button.pack(fill='x')
@@ -305,7 +313,7 @@ class App:
                                       command=lambda: open_in_editor(self.paths.get('sh')))
         self.open_script.pack(side='left', padx=8)
         self.copy_all_summary = ttk.Button(buttons, text='Copy all updates', state='disabled',
-                                           command=lambda: self.copy_all() if self.all_command else None)
+                                           command=lambda: self.copy_all(self.copy_all_summary))
         self.copy_all_summary.pack(side='right')
         ttk.Button(buttons, text='Reports folder',
                    command=lambda: (os.makedirs(REPORTS, exist_ok=True), open_path(REPORTS))).pack(side='left')
@@ -420,6 +428,7 @@ class App:
                                               command=self.explain_finding)
         self.explain_find_button.pack(side='left', padx=(6, 0))
         self.find_tree.bind('<<TreeviewSelect>>', self.finding_selected)
+        self.find_tree.bind('<Double-1>', lambda e: self.open_finding())
         self.find_rows = {}
         self.find_actions = {}
 
@@ -470,6 +479,8 @@ class App:
 
     # ------------------------------------------------------------------- run --
     def run_check(self):
+        if self.running:  # Command-R while a check runs
+            return
         if not any(v.get() for v in self.parts.values()):
             messagebox.showinfo('MacVulCheck', 'Choose at least one thing to check.')
             return
@@ -484,6 +495,10 @@ class App:
                     return
                 argv += ['--scan-path', path]
         if not self.update_db.get():
+            if self.parts['vulnerabilities'].get() and not database_status()[0] and not messagebox.askokcancel(
+                    'MacVulCheck', 'There is no CVE data on this Mac yet and "Download updates first" is off, '
+                                   'so software versions cannot be checked.\n\nRun the other checks anyway?'):
+                return
             argv.append('--no-network')
         if self.vt_key.get().strip():
             argv += ['--vt-key', self.vt_key.get().strip()]
@@ -606,6 +621,8 @@ class App:
             b.configure(state='disabled')
         self.open_one_button.configure(text='Open')
         self._fill_commands(groups)
+        self.tabs.tab(1, text='Fix plan (%d)' % len([p for p in plan if p.get('confidence') != 'name'])
+                      if plan else 'Fix plan')
 
         self.plan = plan
         self.all_command = fix_matrix.combined_command(plan)
@@ -629,6 +646,7 @@ class App:
             iid = self.find_tree.insert('', 'end', tags=(sev,), values=(sev, area, finding))
             self.find_rows[iid] = (finding, detail, how)
             self.find_actions[iid] = action
+        self.tabs.tab(2, text='Other findings (%d)' % len(self.find_rows) if self.find_rows else 'Other findings')
         if self.find_rows:
             empty = 'Select a finding above.'
         elif all(result.get(k) is None for k in ('virus', 'malware', 'hardening')):
@@ -741,9 +759,9 @@ class App:
         if p and p.get('command'):
             self.copy(p['command'], p['product'], self.copy_one_button)
 
-    def copy_all(self):
+    def copy_all(self, button=None):
         if self.all_command:
-            self.copy(self.all_command, 'all Homebrew updates', self.copy_all_button)
+            self.copy(self.all_command, 'all Homebrew updates', button or self.copy_all_button)
 
     def copy(self, text, what, button=None):
         self.root.clipboard_clear()

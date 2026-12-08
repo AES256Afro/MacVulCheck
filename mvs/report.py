@@ -48,6 +48,8 @@ ul{margin:6px 0;padding-left:20px}
 button.copy{font:inherit;font-size:13px;padding:5px 12px;border:1px solid var(--line);border-radius:6px;
 background:var(--card);color:var(--ink);cursor:pointer;white-space:nowrap}button.copy:hover{border-color:var(--accent)}
 .all pre{max-height:9em;overflow:auto}
+@media print{nav,.tools,button.copy{display:none}body{background:#fff;color:#000}main{max-width:none;padding:0}
+.card,.box,table{border-color:#bbb}tr{break-inside:avoid}a{color:inherit}}
 """
 
 _JS = """
@@ -60,6 +62,7 @@ function done(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy
 function old(){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();
 try{document.execCommand('copy');done();}catch(x){}document.body.removeChild(a);}
 if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(done,old);}else{old();}}
+window.addEventListener('beforeprint',function(){document.querySelectorAll('details').forEach(function(d){d.open=true;});});
 """
 
 
@@ -211,7 +214,7 @@ def _matrix_rows(rows):
         out.append('<tr data-sev="%s"><td class="n">%s<br><span class="dim">%s</span></td><td class="n">%s %s</td>'
                    '<td>%s<br><span class="dim">%s</span></td><td>%s</td><td class="n">%s</td>'
                    '<td>%s %s<details><summary>details</summary>%s %s</details></td></tr>' % (
-                       e(f.get('severity') or ''), _link(f.get('nvd_url') or '', f['cve_id']),
+                       e(f.get('severity') or 'Unknown'), _link(f.get('nvd_url') or '', f['cve_id']),
                        e(f.get('published') or ''), _tag(f.get('severity') or 'Unknown'), score,
                        e(f.get('product') or ''), e(f.get('installed_version') or ''),
                        e(f.get('vulnerable_range') or ''), e(f.get('fixed_in') or 'not on record'),
@@ -238,7 +241,8 @@ def _vulnerabilities(vuln, meta):
     out.append('<h2 id="matrix-h">Fix matrix</h2>')
     if vuln['findings']:
         out.append('<div class="tools"><input id="q" placeholder="Filter: CVE, product, text" '
-                   'oninput="mvsFilter()"><select id="sev" onchange="mvsFilter()"><option value="">'
+                   'aria-label="Filter the fix matrix" oninput="mvsFilter()"><select id="sev" '
+                   'aria-label="Severity" onchange="mvsFilter()"><option value="">'
                    'All severities</option>%s</select><span id="shown" class="dim">%d shown</span></div>'
                    % (''.join('<option>%s</option>' % s for s in SEVERITIES), len(vuln['findings'])))
         out.append(_table(['CVE', 'Severity', 'Product', 'Vulnerable', 'Fixed in', 'Action'],
@@ -342,7 +346,7 @@ def _hardening(items):
         if h['status'] != 'pass':
             how = ''.join('<li>%s</li>' % e(s) for s in h['steps'])
             how = '<ul>%s</ul>' % how if how else ''
-            how += ''.join('<pre>%s</pre>' % e(c) for c in h['commands'])
+            how += ''.join(_cmd(c) for c in h['commands'])
             if h.get('caution'):
                 how += '<p class="warn">Caution: %s</p>' % e(h['caution'])
         rows.append('<tr><td class="n"><span class="tag %s">%s</span></td><td class="n">%s</td>'
