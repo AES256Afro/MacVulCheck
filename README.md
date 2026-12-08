@@ -43,6 +43,7 @@ Other ways to run it:
 | `python3 macvulnscan.py --snapshot-out mac.json` | Saves the software inventory; `--inventory mac.json` checks it later or on another machine. |
 | `python3 macvulnscan.py --skip malware` | Leaves a part out (`vulnerabilities`, `virus`, `malware`, `hardening`). |
 | `python3 macvulnscan.py --vt-key KEY` | Looks up the SHA-256 of flagged files on VirusTotal (or set `VT_API_KEY`). Only hashes are sent. |
+| `python3 macvulnscan.py --schedule-plist job.plist` | Writes a launchd job that runs the check every Monday at 09:00 (with the same `--out`, `--data-dir` and `--skip`), and prints the two commands that turn it on and off. Nothing is installed until you run them. Each run compares itself with the last report, so the HTML report says what is new. |
 
 Everything works as a normal user; no sudo needed. Give Terminal (or the app) Full Disk Access in System Settings > Privacy & Security if you want the malware scan to read every user folder.
 
@@ -193,7 +194,7 @@ Apple patches the current macOS and the two releases before it. A Mac on an olde
 python3 -m unittest discover -s tests
 ```
 
-128 tests, no network or particular Mac state needed. The model client tests talk to a fake server on 127.0.0.1. The window tests are skipped on a Python without tkinter, and the test that opens the window on the demo data is skipped where no window server is reachable (SSH, a sandbox).
+129 tests, no network or particular Mac state needed. The model client tests talk to a fake server on 127.0.0.1. The window tests are skipped on a Python without tkinter, and the test that opens the window on the demo data is skipped where no window server is reachable (SSH, a sandbox).
 
 ## Layout
 

@@ -132,6 +132,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | new features | 10 | 0 | 0 | 0 | yes (retired: 3 clean in a row) |
 | 3 | readability | 7 | 3 | 3 | 0 | no |
 | 3 | readability | 8 | 1 | 1 | 0 | no |
+| 3 | readability | 9 | 1 | 1 | 0 | no |
 
 ### Stage 1 details
 
@@ -577,6 +578,9 @@ Readability #7 (seventh independent review, 3 items, all fixed)
 Readability #8 (eighth independent review, 1 item, fixed; 2 small comment fixes it mentioned also made)
 - `actions.malware_action` tested for "Launch item" and "Defence evasion" categories, which no check produces; a maintainer would look for a check that does not exist. Only "Autorun" stays.
 - The `fix_matrix` docstring said "one row per CVE" (rows are per finding: a CVE in one program); the `_WEB_APP` comment named only Chrome and Edge while the pattern also covers Brave and Chromium.
+
+Readability #9 (ninth independent review, 1 item, fixed)
+- The new run comparison counted findings (a CVE in one program) under a helper named `_open_cves`. The counts stay as they are, since the report's "N open CVEs" headline counts the same way, but the helper is `_open_findings` and the docstring says what is counted and that `new_ids` holds distinct ids.
 
 ## Stage 4: midpoint review
 

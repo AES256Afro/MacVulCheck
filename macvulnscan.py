@@ -10,6 +10,7 @@ Reports go to the "reports" folder next to this file (for the packaged app:
 """
 import argparse
 import os
+import plistlib
 import platform
 import subprocess
 import sys
@@ -72,6 +73,10 @@ def parse_args(argv=None):
     out.add_argument('--data-dir', metavar='DIR', default=os.path.join(HERE, 'data'),
                      help='folder for the CVE database and IOC list (default: data)')
     out.add_argument('--open', action='store_true', help='open the HTML report when done')
+    out.add_argument('--schedule-plist', metavar='FILE',
+                     help='write a launchd job file that runs this check (with the same --out, '
+                          '--data-dir and --skip) every Monday at 09:00, then stop. Nothing is '
+                          'installed: the output says how to load it.')
     out.add_argument('-v', '--verbose', action='store_true', help='show progress details')
     out.add_argument('--version', action='version', version='MacVulCheck ' + __version__)
     args = p.parse_args(argv)
@@ -88,6 +93,36 @@ def parse_args(argv=None):
     if (args.demo or args.inventory) and 'vulnerabilities' in (args.skip or []):
         p.error('--demo and --inventory check software only, so --skip vulnerabilities leaves nothing')
     return args
+
+
+SCHEDULE_LABEL = 'local.macvulcheck.weekly'
+
+
+def schedule_job(args):
+    """The launchd job for --schedule-plist, as a dict for plistlib."""
+    out, data = os.path.abspath(args.out), os.path.abspath(args.data_dir)
+    command = [sys.executable, os.path.abspath(__file__), '--out', out, '--data-dir', data]
+    for part in args.skip or []:
+        command += ['--skip', part]
+    log = os.path.join(out, 'scheduled-check.log')
+    return {'Label': SCHEDULE_LABEL, 'ProgramArguments': command,
+            'StartCalendarInterval': {'Weekday': 1, 'Hour': 9, 'Minute': 0},
+            # launchd runs a missed time when the Mac wakes, so a Mac asleep at 09:00 still checks.
+            'StandardOutPath': log, 'StandardErrorPath': log, 'ProcessType': 'Background'}
+
+
+def write_schedule(args):
+    path = os.path.abspath(args.schedule_plist)
+    with open(path, 'wb') as f:
+        plistlib.dump(schedule_job(args), f)
+    say('Wrote %s' % path)
+    say('It runs the check every Monday at 09:00 and writes reports to %s.' % os.path.abspath(args.out))
+    say('To turn it on:')
+    say('  cp %s ~/Library/LaunchAgents/%s.plist' % (fix_matrix.sh_quote(path), SCHEDULE_LABEL))
+    say('  launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/%s.plist' % SCHEDULE_LABEL)
+    say('To turn it off:')
+    say('  launchctl bootout gui/$(id -u)/%s' % SCHEDULE_LABEL)
+    say('  rm ~/Library/LaunchAgents/%s.plist' % SCHEDULE_LABEL)
 
 
 def say(text=''):
@@ -264,6 +299,9 @@ def is_urgent(result):
 def main(argv=None):
     args = parse_args(argv)
     macutil.enable_color()
+    if args.schedule_plist:
+        write_schedule(args)
+        return 0
     outcome = execute(args)
     if outcome is None:
         return 1

@@ -472,14 +472,16 @@ CSV_FIELDS = ['priority', 'cve_id', 'severity', 'cvss_score', 'kev', 'product', 
               'vulnerable_range', 'fixed_in', 'confidence', 'action', 'published', 'nvd_url', 'advisory']
 
 
-def _open_cves(result):
+def _open_findings(result):
     vuln = result.get('vulnerabilities') or {}
     return {(f.get('cve_id'), f.get('product')) for f in vuln.get('findings') or []}
 
 
 def compare_with_previous(out_dir, result):
     """What changed in the open CVEs since the newest earlier report in out_dir for
-    the same Mac and the same kind of run, or None when there is no such report."""
+    the same Mac and the same kind of run, or None when there is no such report.
+    new and closed count a CVE once per program, like the report's "open CVEs"
+    total; new_ids lists distinct CVE ids."""
     if result.get('vulnerabilities') is None:
         return None
     meta = result['meta']
@@ -494,7 +496,7 @@ def compare_with_previous(out_dir, result):
         if (old_meta.get('host'), old_meta.get('mode_note')) != (meta.get('host'), meta.get('mode_note')) \
                 or old.get('vulnerabilities') is None:
             continue
-        before, now = _open_cves(old), _open_cves(result)
+        before, now = _open_findings(old), _open_findings(result)
         return {'previous': old_meta.get('generated') or '', 'new': len(now - before),
                 'closed': len(before - now),
                 'new_ids': sorted({cve for cve, _product in now - before})[:20]}

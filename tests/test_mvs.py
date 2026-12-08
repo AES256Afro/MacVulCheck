@@ -1187,6 +1187,24 @@ class CommandLine(unittest.TestCase):
                          '3 autostart entries (1 of them launch agents and daemons)')
         self.assertEqual(autostart_text({}), 'no autostart entries')
 
+    def test_schedule_plist(self):
+        import plistlib
+        import macvulnscan
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'job.plist')
+            args = macvulnscan.parse_args(['--schedule-plist', path, '--out', 'r', '--skip', 'virus'])
+            with mock.patch.object(macvulnscan, 'say'):
+                self.assertEqual(macvulnscan.main(['--schedule-plist', path, '--out', 'r', '--skip', 'virus']), 0)
+            with open(path, 'rb') as f:
+                job = plistlib.load(f)
+            self.assertEqual(job, macvulnscan.schedule_job(args))
+            cmd = job['ProgramArguments']
+            self.assertTrue(cmd[1].endswith('macvulnscan.py'))
+            self.assertEqual(cmd[cmd.index('--out') + 1], os.path.abspath('r'))
+            self.assertEqual(cmd[-2:], ['--skip', 'virus'])
+            self.assertEqual(job['StartCalendarInterval'], {'Weekday': 1, 'Hour': 9, 'Minute': 0})
+            self.assertFalse(os.path.exists('r'))  # nothing was checked or written besides the plist
+
     def test_old_cve_data_gets_a_note(self):
         import macvulnscan
         now = 1_800_000_000
