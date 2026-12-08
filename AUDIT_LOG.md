@@ -110,6 +110,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | new features | 5 | 0 | 0 | 0 | yes |
 | 3 | usability | 5 | 1 | 1 | 0 | no |
 | 3 | visual | 5 | 0 | 0 | 0 | yes |
+| 3 | readability | 4 | 10 | 10 | 0 | no |
 
 ### Stage 1 details
 
@@ -476,6 +477,16 @@ Usability #5
 Visual #5: clean. Every tab in light mode at 1060x760 (the earlier sweeps looked at dark mode): group bands, severity colours, disabled buttons and the white text panes all read well.
 
 New features #5: clean. The real snapshot's coverage list has no more programs with Mac-relevant CVE records left unmapped (the rest are games, small utilities and libraries with no records, or records about other platforms), and no name-only matches remain.
+
+Readability #4 (fourth independent review, 8 items, plus 2 places where the text said more than the code did)
+- Unused code removed: `versioncmp.cpe_pair`, `macutil.defaults_read`, `inventory.newest_update_date`, the unused `auto_updates` field of `parse_brew`, and `macutil.TOOLS` entries no module calls.
+- `actions.run_in_terminal` lost an `admin` argument it never read.
+- The two Docker entries in the matcher map now sit together under one comment saying why there are two.
+- The summary's virus key `realtime` is `launch_scans`, the XProtect setting it reports (`realtime` stays in the Windows Defender dict, where it is the real name).
+- `gui_ai.explain` names its progress argument `line`; `macvulnscan.py` uses `PARTS` instead of repeating the four names.
+- The malware check's note offered sudo for "the system login items database", which it never reads; it now names only root's cron table.
+- `gui.notify` runs osascript by its full path from `macutil.tool`, like every other command.
+- Lint clean, 125 tests pass, window test passes outside the sandbox, demo and real-snapshot reports identical to before (timestamps masked).
 
 ## Plan and milestones
 

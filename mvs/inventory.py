@@ -239,7 +239,7 @@ def find_brew():
 
 
 def parse_brew(data):
-    """({app name: {'token', 'outdated', 'auto_updates'}}, [formula items])
+    """({app name: {'token', 'outdated'}}, [formula items])
     from brew info JSON."""
     casks, formulae = {}, []
     for cask in data.get('casks') or []:
@@ -255,8 +255,7 @@ def parse_brew(data):
             for app in names:
                 if app.endswith('.app'):
                     casks[os.path.basename(app)[:-4].lower()] = {
-                        'token': token, 'outdated': bool(cask.get('outdated')),
-                        'auto_updates': bool(cask.get('auto_updates'))}
+                        'token': token, 'outdated': bool(cask.get('outdated'))}
     for formula in data.get('formulae') or []:
         installed = formula.get('installed') or []
         if not installed:
@@ -319,13 +318,6 @@ def parse_install_history(entries):
                     'installed_on': when.strftime('%Y-%m-%d') if isinstance(when, datetime) else ''})
     out.sort(key=lambda u: u['installed_on'])
     return out
-
-
-def newest_update_date(inventory):
-    """ISO date of the most recent macOS update on record, or ''."""
-    dates = [u.get('installed_on') for u in inventory.get('updates') or []
-             if isinstance(u, dict) and u.get('installed_on')]
-    return max(dates) if dates else ''
 
 
 def save_snapshot(inventory, path):

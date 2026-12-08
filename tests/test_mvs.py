@@ -1590,7 +1590,7 @@ class Window(unittest.TestCase):
     def test_summary_figures(self):
         s = gui.summarize(self.RESULT)
         self.assertEqual(s['vuln'], {'total': 3, 'critical': 1, 'high': 1, 'kev': 1, 'products': 1})
-        self.assertEqual(s['virus'], {'on': True, 'realtime': True, 'unresolved': 1, 'detections': 2})
+        self.assertEqual(s['virus'], {'on': True, 'launch_scans': True, 'unresolved': 1, 'detections': 2})
         self.assertEqual(s['malware'], {'leads': 1, 'serious': 0})
         self.assertEqual(s['hardening'], {'fail': 1, 'warn': 1, 'pass': 1})
         off = dict(self.RESULT, virus=dict(self.RESULT['virus'], gatekeeper=False))

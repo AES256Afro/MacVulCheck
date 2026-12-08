@@ -24,11 +24,6 @@ def parse_cpe(criteria):
     return {k: _ESCAPE.sub(r'\1', v).lower() for k, v in zip(CPE_FIELDS, parts)}
 
 
-def cpe_pair(cpe):
-    """The 'part:vendor:product' key the CVE database is indexed by."""
-    return '%s:%s:%s' % (cpe['part'], cpe['vendor'], cpe['product'])
-
-
 _TOKEN = re.compile(r'\d+|[a-z]+')
 _PRE_WORDS = {'dev': 0, 'nightly': 0, 'snapshot': 0, 'canary': 0,
               'alpha': 1, 'beta': 2, 'pre': 3, 'preview': 3, 'rc': 4}

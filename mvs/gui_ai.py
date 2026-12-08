@@ -406,9 +406,9 @@ class AiPanel:
         put('Asking %s...' % (self.model.get() or 'the model'))
         waiting = [True]
 
-        def progress(text):
+        def progress(line):
             if waiting[0] and win.winfo_exists():
-                put(text)
+                put(line)
 
         def done(answer, error):
             waiting[0] = False

@@ -113,7 +113,7 @@ def summarize(result):
     if virus is not None:
         xp = virus.get('xprotect') or {}
         on = bool(xp.get('available')) and virus.get('gatekeeper') is not False
-        out['virus'] = {'on': on, 'realtime': xp.get('launch_scans') is not False,
+        out['virus'] = {'on': on, 'launch_scans': xp.get('launch_scans') is not False,
                         'unresolved': len(virus.get('findings') or []),
                         'detections': len(virus.get('detections') or [])}
     malware = result.get('malware')
@@ -175,7 +175,7 @@ def took_text(seconds):
 def notify(text):
     """A macOS notification; text is always our own, never from a scan."""
     try:
-        subprocess.Popen(['osascript', '-e', 'display notification "%s" with title "MacVulCheck"' % text],
+        subprocess.Popen([macutil.tool('osascript'), '-e', 'display notification "%s" with title "MacVulCheck"' % text],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError:
         pass
@@ -724,7 +724,7 @@ class App:
             'Critical' if v['critical'] or v['kev'] else 'High' if v['high'] else 'Low'))
         self._card('virus', s.get('virus'), lambda v: (
             'On' if v['on'] else 'Off', '%s\n%s on record, %d unresolved' % (
-                'XProtect checks files when they open' if v['realtime'] else 'XProtect launch scans OFF',
+                'XProtect checks files when they open' if v['launch_scans'] else 'XProtect launch scans OFF',
                 plural(v['detections'], 'detection'), v['unresolved']),
             # The colour answers "is it on?", as in the HTML report; an
             # unresolved detection is in the text and leads "Do these first".
@@ -865,7 +865,7 @@ class App:
         text += '\n\nThe window stays open so you can read the result.'
         if not messagebox.askokcancel('Run: %s' % title, text, icon='warning'):
             return
-        started, message = actions.run_in_terminal(title, steps, action['admin'])
+        started, message = actions.run_in_terminal(title, steps)
         self.status.set('Started in a Terminal window. When it finishes, press Run check to confirm.'
                         if started else message)
 

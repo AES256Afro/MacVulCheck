@@ -45,16 +45,12 @@ def is_root():
 # earlier on PATH.
 TOOLS = {
     'sw_vers': '/usr/bin/sw_vers', 'system_profiler': '/usr/sbin/system_profiler',
-    'defaults': '/usr/bin/defaults', 'codesign': '/usr/bin/codesign', 'spctl': '/usr/sbin/spctl',
+    'codesign': '/usr/bin/codesign', 'spctl': '/usr/sbin/spctl',
     'csrutil': '/usr/bin/csrutil', 'fdesetup': '/usr/bin/fdesetup', 'ps': '/bin/ps',
     'launchctl': '/bin/launchctl', 'scutil': '/usr/sbin/scutil', 'profiles': '/usr/bin/profiles',
     'dscl': '/usr/bin/dscl', 'sysadminctl': '/usr/sbin/sysadminctl', 'xprotect': '/usr/bin/xprotect',
-    'socketfilterfw': '/usr/libexec/ApplicationFirewall/socketfilterfw', 'crontab': '/usr/bin/crontab',
-    'softwareupdate': '/usr/sbin/softwareupdate', 'kextstat': '/usr/sbin/kextstat',
-    'systemextensionsctl': '/usr/bin/systemextensionsctl', 'pwpolicy': '/usr/bin/pwpolicy',
-    'xattr': '/usr/bin/xattr', 'pmset': '/usr/bin/pmset', 'sysctl': '/usr/sbin/sysctl',
-    'osascript': '/usr/bin/osascript', 'open': '/usr/bin/open', 'mdfind': '/usr/bin/mdfind',
-    'networksetup': '/usr/sbin/networksetup', 'id': '/usr/bin/id', 'log': '/usr/bin/log',
+    'crontab': '/usr/bin/crontab', 'softwareupdate': '/usr/sbin/softwareupdate',
+    'osascript': '/usr/bin/osascript', 'open': '/usr/bin/open', 'id': '/usr/bin/id', 'log': '/usr/bin/log',
 }
 
 
@@ -154,13 +150,6 @@ def pref(domain, key, default=None):
     or default. domain is a full path without .plist, such as
     /Library/Preferences/com.apple.SoftwareUpdate."""
     return read_plist(domain + '.plist').get(key, default)
-
-
-def defaults_read(domain, key):
-    """The same value through "defaults read", which sees managed (MDM) values
-    and the preference cache. Returns the text, or None when not set."""
-    ok, out, _err = run(['defaults', 'read', domain, key], timeout=15)
-    return out if ok else None
 
 
 def as_bool(value):

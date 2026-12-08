@@ -139,7 +139,7 @@ def shell_script(title, steps):
     return '\n'.join(lines) + '\n'
 
 
-def run_in_terminal(title, steps, admin=False):
+def run_in_terminal(title, steps):
     """Open a Terminal window that runs the steps and stays open. sudo asks
     for the password there. Returns (started, message)."""
     # A fresh private folder: with TMPDIR=/tmp a fixed folder name could be made

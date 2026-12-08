@@ -229,8 +229,13 @@ PRODUCTS = [
     P(r'^java se development kit', [('oracle', 'jdk'), ('oracle', 'jre')],
       'Install the current JDK of your line from oracle.com/java.', version=_java_version),
     # --- developer applications
+    # Docker.app is Docker Desktop (4.x); NVD files the Engine (18.x, 19.x) apart, and a
+    # name match against Engine ranges flags every Desktop release. The second entry
+    # catches Docker.app with no Docker publisher.
     P(r'^docker( desktop)?$', [('docker', 'desktop'), ('docker', 'docker_desktop')],
       'Docker Desktop: Settings > Software updates.', pub=r'docker', src='app'),
+    P(r'^docker( desktop)?$', [('docker', 'desktop'), ('docker', 'docker_desktop')],
+      'Docker menu > Check for updates, then Download and Restart.', src='app'),
     P(r'^github desktop$', [('github', 'desktop'), ('desktop', 'desktop')], _SELF_UPDATING, src='app'),
     P(r'^iterm2?$', [('iterm2', 'iterm2')], 'iTerm2 menu > Check for Updates.', src='app'),
     P(r'^sublime text$', [('sublimehq', 'sublime_text')], src='app'),
@@ -250,10 +255,6 @@ PRODUCTS = [
     P(r'^burp suite', [('portswigger', 'burp_suite')], 'Help > Check for updates.', src='app'),
     P(r'^cursor$', [('anysphere', 'cursor')], _SELF_UPDATING, src='app'),
     # --- communication and remote access
-    # Docker.app is Docker Desktop (4.x); NVD files the Engine (18.x, 19.x) apart, and a
-    # name match against Engine ranges flags every Desktop release.
-    P(r'^docker( desktop)?$', [('docker', 'desktop'), ('docker', 'docker_desktop')],
-      'Docker menu > Check for updates, then Download and Restart.', src='app'),
     P(r'^zoom\.us$|^zoom( workplace)?$', [('zoom', 'zoom'), ('zoom', 'meetings'),
                                          ('zoom', 'workplace_desktop'), ('zoom', 'workplace')],
       'Zoom: zoom.us menu > Check for Updates.', version=_first_word, src='app'),

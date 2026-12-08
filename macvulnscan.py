@@ -79,7 +79,7 @@ def parse_args(argv=None):
         args.scan = 'custom'
     if args.scan_path and args.scan == 'custom' and not os.path.exists(args.scan_path):
         p.error('--scan-path %s does not exist' % args.scan_path)
-    if set(args.skip or []) >= {'vulnerabilities', 'virus', 'malware', 'hardening'}:
+    if set(args.skip or []) >= set(PARTS):
         p.error('every part is skipped, so there is nothing to check')
     if args.scan == 'custom' and not args.scan_path:
         p.error('--scan custom needs --scan-path')
@@ -302,7 +302,7 @@ def execute(args):
             virus = result['virus'] or VirusScanner().run()
             result['hardening'] = run_hardening(args, inventory, virus)
     result['meta']['elapsed'] = int(time.time() - started)
-    if all(result[k] is None for k in ('vulnerabilities', 'virus', 'malware', 'hardening')):
+    if all(result[k] is None for k in PARTS):
         # A report saying "nothing urgent" would read as a clean bill of health.
         raise RuntimeError('nothing could be checked' + (': ' + ' '.join(notes) if notes else ''))
 
