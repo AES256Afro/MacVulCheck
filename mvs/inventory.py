@@ -14,6 +14,7 @@ import json
 import os
 import platform
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 from . import macutil
@@ -154,10 +155,13 @@ class InventoryCollector:
     def collect(self):
         if not macutil.is_mac():
             raise RuntimeError('a live inventory needs macOS; use --demo or --inventory FILE')
-        software = self._apps()
+        # brew and system_profiler each wait on their own process, so they can overlap.
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            brew = pool.submit(self._homebrew)
+            software = self._apps()
+            casks, formulae = brew.result()
         if not any(s['path'] == SAFARI for s in software) and safari():
             software.append(safari())
-        casks, formulae = self._homebrew()
         _tag_casks(software, casks)
         software += formulae + pick_receipts(self._receipts(), software) + self._python_frameworks()
         software = _dedupe(software)

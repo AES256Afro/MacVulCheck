@@ -357,6 +357,10 @@ class CveStore:
     def count(self):
         return self.db.execute('SELECT COUNT(*) FROM cves').fetchone()[0]
 
+    def is_empty(self):
+        # COUNT(*) walks the whole id index (about 0.08 s on a full database).
+        return self.db.execute('SELECT 1 FROM cves LIMIT 1').fetchone() is None
+
     def sources(self):
         return {name: {'sha256': sha, 'checked_at': at or 0, 'records': n or 0}
                 for name, sha, at, n in self.db.execute(

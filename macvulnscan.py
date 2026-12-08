@@ -110,7 +110,7 @@ def open_store(args, notes):
         return MemoryStore(load_demo_cves()), {'records': 0, 'last_sync': 'bundled sample'}
     store = CveStore(os.path.join(args.data_dir, 'cvedb.sqlite'))
     if not args.no_network:
-        if store.count() == 0:
+        if store.is_empty():
             say('  first run: downloading the NVD feeds (about 250 MB, a few minutes)')
         try:
             summary = FeedSync(store, os.path.join(args.data_dir, 'feeds'), log=say).sync(

@@ -190,7 +190,9 @@ class Store(unittest.TestCase):
 
     def test_put_and_lookup(self):
         t = trim_cve(RAW)
+        self.assertTrue(self.store.is_empty())
         self.assertEqual(self.store.put(t), 'new')
+        self.assertFalse(self.store.is_empty())
         self.assertEqual(self.store.put(t), 'same')
         self.assertEqual(self.store.put(dict(t, modified='2099-02-01')), 'changed')
         self.assertEqual([c['id'] for c in self.store.candidates(['7zip:7zip'])], ['CVE-2099-0001'])

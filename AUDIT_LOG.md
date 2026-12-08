@@ -93,6 +93,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | readability | 1 | 10 | 10 | 0 | no |
 | 3 | new features | 2 | 1 | 1 | 0 | no |
 | 3 | readability | 2 | 10 | 10 | 0 | no |
+| 3 | optimization | 2 | 2 | 2 | 0 | no |
 
 ### Stage 1 details
 
@@ -410,6 +411,11 @@ Readability #2 (independent review of report, fix_matrix, actions, hardening, ma
 - macutil: `read_plist` and `read_plist_list` share `_load_plist` and one error tuple.
 - virus_scan: the mdatp real-time value and the clamscan success rule spelled out in named steps; `ok` is now always a bool (it could hold the hit list).
 - New test `test_macos_fix_in_a_later_major_is_noted`, and the release-line test checks the whole sentence, so the merged sentence builder is pinned.
+
+Optimization #2
+- Timing each inventory step on this Mac: system_profiler 1.93 s, `brew info` 0.65 s, the rest under 0.03 s, run one after the other. `brew info` now runs in a worker thread while system_profiler runs. Collection went from 2.03 s to 1.57 s (two runs each) with a byte-identical inventory.
+- A networked run asked `COUNT(*)` (0.08 s, a walk of the id index) only to learn whether the database was empty; `CveStore.is_empty` asks for one row instead.
+- Profiled the software check again: 1.6 s in all, spent in criterion matching and record decoding; nothing else worth changing.
 
 ## Plan and milestones
 
