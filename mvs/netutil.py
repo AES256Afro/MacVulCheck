@@ -8,7 +8,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-UA = 'MacVulCheck/1.0'
+from . import __version__
+
+UA = 'MacVulCheck/' + __version__
 
 
 class HttpError(Exception):

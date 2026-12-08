@@ -116,6 +116,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | visual | 6 | 1 | 1 | 0 | no |
 | 3 | new features | 6 | 0 | 0 | 0 | yes |
 | 3 | optimization | 6 | 0 | 0 | 0 | yes (retired: 3 clean in a row) |
+| 3 | readability | 5 | 12 | 11 | 0 | no |
 
 ### Stage 1 details
 
@@ -504,6 +505,19 @@ Visual #6
 New features #6: clean. The inventory reads both Applications folders (with a folder walk when system_profiler lists nothing), Homebrew, installer receipts, Python frameworks and pending Apple updates. Global npm and pip packages are not read; their advisories are filed per package ecosystem (OSV, GHSA) rather than as NVD CPEs, so this matcher could only guess by name. Carried to the Stage 4 review as a gap.
 
 Optimization #6: clean. Demo run 0.11 s, full test suite 0.85 s; the demo profile is led by writing the JSON report (0.04 s). Optimization retired (sweeps 4 to 6 clean).
+
+Readability #5 (fifth independent review, 12 items; 11 fixed)
+- The malware summary said "N launch agents and daemons, M other autostart entries", but M already counted the launch items. CLI and HTML now say "M autostart entries (N of them launch agents and daemons)".
+- Same name, different meaning: `macutil.clean_name` (strips invisible characters) is `strip_invisible`, leaving `matcher.clean_name`; hardening's menu-path strings are `SOFTWARE_UPDATE_PATH` and `SHARING_PATH`, apart from the button tuples in actions.
+- One `SEVERITY_ORDER` in `mvs/__init__.py` replaces three copies (hardening, malware_scan, gui's `SEV_RANK`); `fix_matrix.SEVERITY_RANK` stays, as it ranks the other way for `max()`.
+- Counts and checks worked out twice now come from one place: `hardening.summarize` for fail/warn/pass, a new `virus_scan.protection_on` for the XProtect card.
+- One word per idea: the CLI and HTML said "recommended" for what the window calls "suggested" (now "suggested" everywhere); the fix script said "exploited in the wild", everything else "exploited in real attacks".
+- Stale text: the inventory docstring said python.org Python came from installer receipts (it comes from /Library/Frameworks); `_lead_if_unsigned` also raises ad-hoc and invalid signatures, so it is `_lead_unless_signed`.
+- Repeated literals: `cve_fetcher.DB_FILE` and `NVD_CVE_URL`; the HTTP user agent follows `__version__` (it said 1.0).
+- gui.py: two handlers use `_selected_plan()` instead of copying it; three labels use `wrapping_label` (new `min_width` and first `wraplength` arguments) instead of copying its resize binding. Summary and Fix plan tabs checked at 1060x760.
+- `ai.py` imports `matcher.COMPANY_WORDS` (was private).
+- Not done: dropping the unused `up_to_date` key from the antivirus entries, as it would change the JSON report's shape for anyone reading it.
+- Report output against the previous commit: only the "exploited in real attacks" lines of the fix script differ. Lint clean, 125 tests pass, window test passes.
 
 ## Plan and milestones
 

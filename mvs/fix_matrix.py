@@ -301,7 +301,7 @@ def render_fix_script(plan, hardening=(), generated=''):
         out.append('')
         out.append(_comment('%s %s: %s, worst %s%s' % (
             e['product'], e['installed_version'], plural(e['cve_count'], 'CVE'), e['worst_severity'],
-            ', %d exploited in the wild' % e['kev_count'] if e['kev_count'] else '')))
+            ', %d exploited in real attacks' % e['kev_count'] if e['kev_count'] else '')))
         if e.get('line_note') and e['method'] != 'manual':
             # Updating stays on the installed line; say what that leaves open.
             out.append(_comment(e['line_note']))

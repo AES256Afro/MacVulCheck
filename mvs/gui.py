@@ -21,7 +21,8 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from tkinter import font as tkfont
 
-from . import __version__, actions, ai, fix_matrix, macutil, plural, report, virus_scan
+from . import SEVERITY_ORDER, __version__, actions, ai, fix_matrix, hardening, macutil, plural, report, virus_scan
+from .cve_fetcher import DB_FILE
 from .gui_ai import AiPanel
 
 HERE = macutil.app_home()
@@ -39,7 +40,6 @@ LEFT_WRAP = 340
 
 SEV_COLORS = {'Critical': '#a8071a', 'High': '#c2410c', 'Medium': '#946200', 'Low': '#3f6212',
               'Info': '#5d6878', 'Unknown': '#5d6878'}
-SEV_RANK = {'Critical': 0, 'High': 1, 'Medium': 2, 'Low': 3, 'Info': 4, 'Unknown': 5}
 UI_FONT = 'Helvetica Neue'
 MONO_FONT = 'Menlo'
 FONT = (UI_FONT, 13)
@@ -48,7 +48,7 @@ INK = '#1c2330'  # set on every light-background widget, so dark mode does not d
 
 def database_status():
     """(records, last update text) for the local CVE database, read without creating it."""
-    path = os.path.join(DATA, 'cvedb.sqlite')
+    path = os.path.join(DATA, DB_FILE)
     if not os.path.isfile(path):
         return 0, ''
     try:
@@ -112,8 +112,7 @@ def summarize(result):
     virus = result.get('virus')
     if virus is not None:
         xp = virus.get('xprotect') or {}
-        on = bool(xp.get('available')) and virus.get('gatekeeper') is not False
-        out['virus'] = {'on': on, 'launch_scans': xp.get('launch_scans') is not False,
+        out['virus'] = {'on': virus_scan.protection_on(virus), 'launch_scans': xp.get('launch_scans') is not False,
                         'unresolved': len(virus.get('findings') or []),
                         'detections': len(virus.get('detections') or [])}
     malware = result.get('malware')
@@ -123,9 +122,8 @@ def summarize(result):
                           'serious': sum(1 for f in real if f.get('severity') in ('Critical', 'High'))}
     hard = result.get('hardening')
     if hard is not None:
-        out['hardening'] = {'fail': sum(1 for h in hard if h['status'] == 'fail'),
-                            'warn': sum(1 for h in hard if h['status'] == 'warn'),
-                            'pass': sum(1 for h in hard if h['status'] == 'pass')}
+        counts = hardening.summarize(hard)
+        out['hardening'] = {k: counts[k] for k in ('fail', 'warn', 'pass')}
     return out
 
 
@@ -155,14 +153,16 @@ def findings_rows(result):
                          'Now: %s. Goal: %s' % ((h['current'] or '').rstrip('.'), h['title']),
                          h.get('why') or '', '\n'.join(how), actions.setting_action(h)))
     # A suggestion is advice, so it ranks with the Low findings whatever its own severity.
-    rows.sort(key=lambda r: SEV_RANK.get('Low' if r[1] == 'Suggested' else r[0], 9))
+    rows.sort(key=lambda r: SEVERITY_ORDER.get('Low' if r[1] == 'Suggested' else r[0], 9))
     return rows
 
 
-def wrapping_label(parent, text='', textvariable=None, style='Dim.TLabel'):
-    """A label that wraps to its current width; a fixed wraplength clips or overflows."""
-    label = ttk.Label(parent, text=text, textvariable=textvariable, style=style, justify='left')
-    label.bind('<Configure>', lambda e: label.configure(wraplength=max(e.width - 4, 120)))
+def wrapping_label(parent, text='', textvariable=None, style='Dim.TLabel', min_width=120, wraplength=0):
+    """A label that wraps to its current width; a fixed wraplength clips or overflows.
+    wraplength only sets the first layout, before the label has a width of its own."""
+    label = ttk.Label(parent, text=text, textvariable=textvariable, style=style, justify='left',
+                      wraplength=wraplength)
+    label.bind('<Configure>', lambda e: label.configure(wraplength=max(e.width - 4, min_width)))
     return label
 
 
@@ -386,9 +386,7 @@ class App:
         tab = self.summary_tab = ttk.Frame(self.tabs, padding=12)
         self.tabs.add(tab, text='Summary')
         self.heading = tk.StringVar()
-        heading = ttk.Label(tab, textvariable=self.heading, style='Dim.TLabel', justify='left')
-        heading.pack(anchor='w', fill='x')
-        heading.bind('<Configure>', lambda e: heading.configure(wraplength=max(e.width - 4, 200)))
+        wrapping_label(tab, textvariable=self.heading, min_width=200).pack(anchor='w', fill='x')
         cards = ttk.Frame(tab)
         cards.pack(fill='x', pady=(8, 10))
         self.cards = {}
@@ -400,10 +398,8 @@ class App:
             ttk.Label(card, text=title, style='CardTitle.TLabel').pack(anchor='w')
             big = ttk.Label(card, text='-', style='Big.TLabel')
             big.pack(anchor='w')
-            small = ttk.Label(card, text='not checked', style='Dim.TLabel', wraplength=230, justify='left')
+            small = wrapping_label(card, text='not checked', min_width=80, wraplength=230)
             small.pack(anchor='w', fill='x')
-            # A fixed wraplength clips text when the window is narrow.
-            small.bind('<Configure>', lambda e, w=small: w.configure(wraplength=max(e.width - 4, 80)))
             self.cards[key] = (big, small)
 
         # Packed before the list, so tall cards in a short window squeeze the
@@ -524,10 +520,9 @@ class App:
         self.run_all_button = ttk.Button(buttons, text='Run all', command=self.run_all)
         self.run_all_button.pack(fill='x', pady=(6, 0))
         self.all_note = tk.StringVar()
-        note = ttk.Label(combined, textvariable=self.all_note, style='Dim.TLabel', wraplength=500, justify='left')
-        note.pack(anchor='w', fill='x', pady=(4, 0))
         # A fixed wraplength wider than the tab pushes the Copy all and Run all buttons out of view.
-        note.bind('<Configure>', lambda e: note.configure(wraplength=max(e.width - 4, 200)))
+        wrapping_label(combined, textvariable=self.all_note, min_width=200,
+                       wraplength=500).pack(anchor='w', fill='x', pady=(4, 0))
 
     def _build_findings(self):
         tab = self.findings_tab = ttk.Frame(self.tabs, padding=12)
@@ -919,8 +914,7 @@ class App:
             self.open_action(action)
 
     def copy_plan_command(self, _event=None):
-        sel = self.plan_tree.selection()
-        p = self.plan_rows.get(sel[0]) if sel else None
+        p = self._selected_plan()
         if p and p.get('command'):
             self.copy(p['command'], p['product'], self.copy_one_button)
 
@@ -989,8 +983,7 @@ class App:
             self.explain_find_button.configure(state='normal')
 
     def explain_plan(self):
-        sel = self.plan_tree.selection()
-        p = self.plan_rows.get(sel[0]) if sel else None
+        p = self._selected_plan()
         if p:
             vuln = (self.result or {}).get('vulnerabilities') or {}
             findings = (vuln.get('findings') or []) + (vuln.get('name_matches') or [])

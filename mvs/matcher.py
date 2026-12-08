@@ -21,7 +21,7 @@ import re
 from datetime import datetime, timedelta
 from functools import lru_cache
 
-from .cve_fetcher import every_product_key, key_in, name_key, norm
+from .cve_fetcher import NVD_CVE_URL, every_product_key, key_in, name_key, norm
 from .versioncmp import compare_versions, parse_cpe as _parse_cpe, version_in_range
 
 parse_cpe = lru_cache(maxsize=65536)(_parse_cpe)
@@ -429,7 +429,7 @@ _ARCH_NOISE = re.compile(
     r'\((?:[^)]*\b(?:x64|x86|64-?bit|arm64|intel|apple silicon|universal|python\.org)\b[^)]*)\)'
     r'|\b(?:x64|x86_64|amd64|arm64|64-?bit|universal|for mac|for macos)\b|\.app$', re.I)
 _VERSION_TAIL = re.compile(r'(?:\s+version)?[\s\-_]+v?\d[\w.+\-]*$', re.I)
-_COMPANY_WORDS = {'inc', 'llc', 'ltd', 'limited', 'corp', 'corporation', 'co', 'company',
+COMPANY_WORDS = {'inc', 'llc', 'ltd', 'limited', 'corp', 'corporation', 'co', 'company',
                   'gmbh', 'ag', 'sa', 'srl', 'bv', 'pbc', 'oy', 'ab', 'aps', 'the', 'and',
                   'software', 'technologies', 'technology', 'systems', 'solutions', 'team',
                   'project', 'foundation', 'developers', 'development', 'community',
@@ -459,7 +459,7 @@ def guess_keys(item):
     name = clean_name(item.get('name'))
     words = re.findall(r'[a-z0-9]+', name.lower())
     pub_words = [w for w in re.findall(r'[a-z0-9]+', (item.get('publisher') or '').lower())
-                 if w not in _COMPANY_WORDS]
+                 if w not in COMPANY_WORDS]
     products = {norm(name)}
     rest = [w for w in words if w not in pub_words]
     if rest and len(rest) < len(words):
@@ -1097,5 +1097,5 @@ class Matcher:
             'line_depth': entry['line'] if entry else 1,
             'description': cve.get('desc') or '',
             'advisory': refs[0][0] if refs else '',
-            'nvd_url': 'https://nvd.nist.gov/vuln/detail/' + cve['id'],
+            'nvd_url': NVD_CVE_URL + cve['id'],
         }

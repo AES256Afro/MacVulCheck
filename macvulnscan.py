@@ -17,7 +17,7 @@ import time
 from datetime import datetime
 
 from mvs import __version__, fix_matrix, hardening, macutil, plural, report
-from mvs.cve_fetcher import FIRST_YEAR, CveStore, FeedSync, MemoryStore, load_demo_cves
+from mvs.cve_fetcher import DB_FILE, FIRST_YEAR, CveStore, FeedSync, MemoryStore, load_demo_cves
 from mvs.inventory import DEMO_INVENTORY, InventoryCollector, load_snapshot, os_label, save_snapshot
 from mvs.macutil import c
 from mvs.malware_scan import MalwareScanner
@@ -108,7 +108,7 @@ def open_store(args, notes):
     """Return (store, database info) or (None, info) when there is no CVE data."""
     if args.demo:
         return MemoryStore(load_demo_cves()), {'records': 0, 'last_sync': 'bundled sample'}
-    store = CveStore(os.path.join(args.data_dir, 'cvedb.sqlite'))
+    store = CveStore(os.path.join(args.data_dir, DB_FILE))
     if not args.no_network:
         if store.is_empty():
             say('  first run: downloading the NVD feeds (about 250 MB, a few minutes)')
@@ -210,8 +210,8 @@ def run_malware(args):
     result = scanner.run()
     real = [f for f in result['findings'] if f['severity'] != 'Info']
     s = result['stats']
-    say('  checked %d processes, %d launch agents and daemons, %d other autostart entries, %d files' % (
-        s.get('processes', 0), s.get('launch_items', 0), s.get('autoruns', 0), s.get('files', 0)))
+    say('  checked %d processes, %d autostart entries (%d of them launch agents and daemons), %d files' % (
+        s.get('processes', 0), s.get('autoruns', 0), s.get('launch_items', 0), s.get('files', 0)))
     say('  %s %s to review' % (c(len(real), 'red' if real else 'green'), 'lead' if len(real) == 1 else 'leads'))
     for f in real[:15]:
         say('    %s %s' % (c('%-8s' % f['severity'], sev_color(f['severity'])), f['title'][:110]))
@@ -224,7 +224,7 @@ def run_hardening(args, inventory, virus):
         say('  asking Software Update for pending updates')
     items = hardening.run(virus, inventory.get('os'), check_pending=not args.no_network)
     counts = hardening.summarize(items)
-    say('  %s to fix, %s recommended, %d fine' % (
+    say('  %s to fix, %s suggested, %d fine' % (
         c(counts['fail'], 'red' if counts['fail'] else 'green'), c(counts['warn'], 'yellow'),
         counts['pass']))
     for h in [h for h in items if h['status'] in ('fail', 'warn')][:15]:

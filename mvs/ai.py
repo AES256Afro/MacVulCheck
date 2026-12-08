@@ -27,7 +27,7 @@ from datetime import datetime
 
 from . import macutil
 from .cve_fetcher import norm
-from .matcher import _COMPANY_WORDS, clean_name
+from .matcher import COMPANY_WORDS, clean_name
 
 LOCAL_SERVERS = (('LM Studio', 'http://127.0.0.1:1234'), ('Ollama', 'http://127.0.0.1:11434'))
 PROVIDERS = ('local', 'openai', 'anthropic')
@@ -37,7 +37,7 @@ NO_CLAUDE_CREDENTIALS = ('No Claude credentials: paste an API key, set ANTHROPIC
                          'or run "ant auth login".')
 
 # Words too common in CVE product names to narrow a search.
-_SEARCH_STOP = _COMPANY_WORDS | {
+_SEARCH_STOP = COMPANY_WORDS | {
     'apple', 'macos', 'mac', 'osx', 'update', 'updater', 'tools', 'tool', 'driver', 'drivers', 'runtime',
     'service', 'services', 'client', 'server', 'manager', 'setup', 'installer', 'helper', 'plugin',
     'edition', 'launcher', 'components', 'package', 'version', 'free', 'portable'}

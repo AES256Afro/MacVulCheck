@@ -12,16 +12,15 @@ import os
 import re
 from datetime import date
 
-from . import fix_matrix, macutil
+from . import SEVERITY_ORDER, fix_matrix, macutil
 
-SEVERITY_ORDER = {'Critical': 0, 'High': 1, 'Medium': 2, 'Low': 3}
 _STATUS_ORDER = {'fail': 0, 'warn': 1, 'unknown': 2, 'pass': 3}
 
 _SU = '/Library/Preferences/com.apple.SoftwareUpdate'
 _LOGINWINDOW = '/Library/Preferences/com.apple.loginwindow'
 _FW = '/usr/libexec/ApplicationFirewall/socketfilterfw'
-SOFTWARE_UPDATE = 'System Settings > General > Software Update'
-SHARING = 'System Settings > General > Sharing'
+SOFTWARE_UPDATE_PATH = 'System Settings > General > Software Update'
+SHARING_PATH = 'System Settings > General > Sharing'
 
 # launchd jobs that exist only while a sharing service is switched on.
 SHARING_SERVICES = (
@@ -194,7 +193,7 @@ def _protection(r, facts):
           'Version %s, updated %s' % (xp.get('version') or '?', xp.get('updated') or 'unknown'),
           'Apple ships new malware signatures every week or two. Old ones miss current threats.',
           ['%s > the (i) next to Automatic Updates: turn on "Install Security Responses and system '
-           'files".' % SOFTWARE_UPDATE], ['sudo /usr/bin/xprotect update'])
+           'files".' % SOFTWARE_UPDATE_PATH], ['sudo /usr/bin/xprotect update'])
     if xp.get('background_scans') is not None:
         r.add('xprotect-scans', 'XProtect background scans are on', 'Medium', xp['background_scans'],
               _onoff(xp['background_scans'], 'Enabled', 'Disabled'),
@@ -227,7 +226,7 @@ def _updates(r, facts, today):
               'Apple patches only the current macOS and the two before it. Older releases keep their '
               'known holes for good.',
               ['%s: upgrade to the newest macOS this Mac supports. If it supports none that is still '
-               'patched, plan to replace it.' % SOFTWARE_UPDATE],
+               'patched, plan to replace it.' % SOFTWARE_UPDATE_PATH],
               ['open "%s"' % fix_matrix.SOFTWARE_UPDATE_URL])
     pending = facts.get('pending')
     if pending is not None:
@@ -235,7 +234,7 @@ def _updates(r, facts, today):
               'Nothing waiting' if not pending else '%d waiting: %s' % (
                   len(pending), ', '.join(t for t, _ in pending[:4])),
               'An update that is downloaded but not installed protects nothing.',
-              ['%s: install everything offered, then restart.' % SOFTWARE_UPDATE],
+              ['%s: install everything offered, then restart.' % SOFTWARE_UPDATE_PATH],
               ['sudo softwareupdate --install --all --restart'],
               caution='The Mac restarts when an update needs it. Save open work first.')
     su = facts.get('su') or {}
@@ -250,13 +249,13 @@ def _updates(r, facts, today):
           'This keeps XProtect, Gatekeeper rules and urgent security fixes current without waiting '
           'for a full update.',
           ['%s > (i) next to Automatic Updates: turn on "Install Security Responses and system files".'
-           % SOFTWARE_UPDATE],
+           % SOFTWARE_UPDATE_PATH],
           ['sudo defaults write %s ConfigDataInstall -bool true' % _SU,
            'sudo defaults write %s CriticalUpdateInstall -bool true' % _SU])
     check = on('AutomaticCheckEnabled')
     r.add('auto-check', 'macOS checks for updates automatically', 'Medium', check, _onoff(check),
           'Without the check you learn about fixes only by looking yourself.',
-          ['%s > (i) next to Automatic Updates: turn on "Check for updates".' % SOFTWARE_UPDATE],
+          ['%s > (i) next to Automatic Updates: turn on "Check for updates".' % SOFTWARE_UPDATE_PATH],
           ['sudo defaults write %s AutomaticCheckEnabled -bool true' % _SU])
     if check:
         dl = on('AutomaticDownload')
@@ -265,7 +264,7 @@ def _updates(r, facts, today):
               bool(dl and inst), 'Download %s, install %s' % (_onoff(dl).lower(), _onoff(bool(inst)).lower()),
               'Automatic installs close holes within days instead of whenever someone gets to it.',
               ['%s > (i) next to Automatic Updates: turn on "Download new updates when available" and '
-               '"Install macOS updates".' % SOFTWARE_UPDATE],
+               '"Install macOS updates".' % SOFTWARE_UPDATE_PATH],
               ['sudo defaults write %s AutomaticDownload -bool true' % _SU,
                'sudo defaults write %s AutomaticallyInstallMacOSUpdates -bool true' % _SU],
               caution='The Mac restarts overnight to install; it asks first if apps have unsaved work.',
@@ -328,19 +327,19 @@ def _sharing(r, facts):
             continue
         on = services.get(job, False if services else None)
         r.add(id, title, severity, None if on is None else not on, _onoff(on), why,
-              ['%s: turn off %s unless you use it.' % (SHARING, label)] if label else [],
+              ['%s: turn off %s unless you use it.' % (SHARING_PATH, label)] if label else [],
               [command], warn=severity != 'High')
     rm = facts.get('remote_management')
     r.add('remote-management', 'Remote Management is off', 'Medium', not rm, _onoff(rm),
           'Remote Management (Apple Remote Desktop) gives another computer full control of this one.',
-          ['%s: turn off Remote Management unless your organisation uses it.' % SHARING],
+          ['%s: turn off Remote Management unless your organisation uses it.' % SHARING_PATH],
           ['sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart '
            '-deactivate -stop'], warn=True)
     nat = facts.get('internet_sharing')
     if nat:
         r.add('internet-sharing', 'Internet Sharing is off', 'Medium', False, 'On',
               'The Mac acts as a router for other devices, and their traffic passes through it.',
-              ['%s: turn off Internet Sharing.' % SHARING], warn=True)
+              ['%s: turn off Internet Sharing.' % SHARING_PATH], warn=True)
 
 
 def _data(r, facts):

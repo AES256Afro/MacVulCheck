@@ -609,8 +609,8 @@ class Inventory(unittest.TestCase):
 
     def test_invisible_characters_leave_names(self):
         from mvs import macutil
-        self.assertEqual(macutil.clean_name('\u200eWhatsApp '), 'WhatsApp')
-        self.assertIsNotNone(matcher.find_entry(app(macutil.clean_name('\u200eWhatsApp'), '2.25')))
+        self.assertEqual(macutil.strip_invisible('\u200eWhatsApp '), 'WhatsApp')
+        self.assertIsNotNone(matcher.find_entry(app(macutil.strip_invisible('\u200eWhatsApp'), '2.25')))
 
     def test_install_history(self):
         entries = [{'displayName': 'macOS Sequoia 15.6.1', 'displayVersion': '15.6.1',

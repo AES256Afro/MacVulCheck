@@ -42,6 +42,11 @@ _PRODUCTS = (
 _CLEAN = {'nothreatdetected', 'success', 'plugincanceled', 'plugintimeout', 'notapplicable'}
 
 
+def protection_on(virus):
+    """XProtect is present and Gatekeeper was not found switched off."""
+    return bool((virus.get('xprotect') or {}).get('available')) and virus.get('gatekeeper') is not False
+
+
 def xprotect_state():
     """Version, last update and scan settings of XProtect and its remediator."""
     info = macutil.read_plist(os.path.join(XPROTECT_BUNDLE, 'Contents', 'version.plist')) or \

@@ -168,7 +168,7 @@ def as_bool(value):
     return None
 
 
-def clean_name(text):
+def strip_invisible(text):
     """A display name without invisible format characters: WhatsApp's starts with U+200E."""
     return ''.join(c for c in str(text) if unicodedata.category(c) != 'Cf').strip()
 
@@ -179,7 +179,7 @@ def bundle_info(app_path):
     name = (info.get('CFBundleDisplayName') or info.get('CFBundleName') or
             os.path.splitext(os.path.basename(app_path.rstrip('/')))[0])
     version = str(info.get('CFBundleShortVersionString') or info.get('CFBundleVersion') or '').strip()
-    return {'name': clean_name(name), 'version': version,
+    return {'name': strip_invisible(name), 'version': version,
             'bundle_id': str(info.get('CFBundleIdentifier') or ''),
             'executable': str(info.get('CFBundleExecutable') or '')}
 

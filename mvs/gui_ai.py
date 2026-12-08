@@ -14,7 +14,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from . import ai, macutil, matcher, plural
-from .cve_fetcher import CveStore
+from .cve_fetcher import DB_FILE, CveStore
 
 INK = '#1c2330'  # the window's text colour; see gui.INK
 
@@ -316,7 +316,7 @@ class AiPanel:
             self.app.status.set('Select a program first.')
             return
         iid = sel[0]
-        db = os.path.join(self.data_dir, 'cvedb.sqlite')
+        db = os.path.join(self.data_dir, DB_FILE)
 
         def fn(client):
             if not os.path.exists(db):

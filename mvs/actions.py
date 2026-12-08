@@ -16,6 +16,7 @@ import tempfile
 from datetime import datetime
 
 from . import fix_matrix, macutil
+from .cve_fetcher import NVD_CVE_URL
 from .fix_matrix import sh_quote
 
 _PANE = 'x-apple.systempreferences:'
@@ -83,7 +84,7 @@ def plan_action(entry):
             return _action(run, open=('Open %s' % site.split('/')[0], 'https://' + site, False))
     cves = [c for c in entry.get('cves') or [] if _CVE_ID.match(c)]
     if cves:
-        return _action(run, open=('Open %s' % cves[0], 'https://nvd.nist.gov/vuln/detail/' + cves[0], False))
+        return _action(run, open=('Open %s' % cves[0], NVD_CVE_URL + cves[0], False))
     return _action(run)
 
 

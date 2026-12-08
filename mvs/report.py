@@ -3,7 +3,7 @@ import csv
 import json
 from html import escape as e
 
-from . import fix_matrix, plural, virus_scan
+from . import fix_matrix, hardening, plural, virus_scan
 
 SEVERITIES = ('Critical', 'High', 'Medium', 'Low', 'Unknown')
 
@@ -151,7 +151,7 @@ def _summary(result):
     virus = result.get('virus')
     if virus is not None:
         xp = virus.get('xprotect') or {}
-        active = bool(xp.get('available')) and virus.get('gatekeeper') is not False
+        active = virus_scan.protection_on(virus)
         out.append('<div class="card"><b class="big %s">%s</b>XProtect%s<br>%s on record, '
                    '%d unresolved</div>' % ('pass' if active else 'fail', 'On' if active else 'Check',
                                             ', definitions %s' % e(xp['version']) if xp.get('version') else '',
@@ -165,10 +165,10 @@ def _summary(result):
                    % (len(real), 'lead' if len(real) == 1 else 'leads', _severity_line(c)))
     hard = result.get('hardening')
     if hard is not None:
-        fail = sum(1 for h in hard if h['status'] == 'fail')
-        warn = sum(1 for h in hard if h['status'] == 'warn')
-        out.append('<div class="card"><b class="big">%d</b>%s to fix<br>%d more recommended, '
-                   '%d already fine</div>' % (fail, 'setting' if fail == 1 else 'settings', warn, sum(1 for h in hard if h['status'] == 'pass')))
+        counts = hardening.summarize(hard)
+        fail, warn = counts['fail'], counts['warn']
+        out.append('<div class="card"><b class="big">%d</b>%s to fix<br>%d more suggested, '
+                   '%d already fine</div>' % (fail, 'setting' if fail == 1 else 'settings', warn, counts['pass']))
     out.append('</div>')
     steps = first_steps(result)
     if steps:
@@ -333,9 +333,9 @@ def _virus(virus):
 def _malware(malware):
     out = ['<h2 id="malware">Malware scan</h2>']
     s = malware['stats']
-    out.append('<p class="dim">Checked %d processes, %d launch agents and daemons, %d other autostart '
-               'entries, %d files and %d signatures. A finding is a lead to check, not a verdict.</p>'
-               % (s.get('processes', 0), s.get('launch_items', 0), s.get('autoruns', 0),
+    out.append('<p class="dim">Checked %d processes, %d autostart entries (%d of them launch agents and '
+               'daemons), %d files and %d signatures. A finding is a lead to check, not a verdict.</p>'
+               % (s.get('processes', 0), s.get('autoruns', 0), s.get('launch_items', 0),
                   s.get('files', 0), s.get('signatures_checked', 0)))
     if not [f for f in malware['findings'] if f['severity'] != 'Info']:
         out.append('<div class="box"><p>No signs of malware in the places checked.</p></div>')
@@ -354,7 +354,7 @@ def _hardening(items):
     out = ['<h2 id="hardening">Suggested system changes</h2>',
            '<p class="dim">Commands run in Terminal; most start with sudo and ask for your password. '
            'The fix plan script contains them commented out.</p>']
-    labels = {'fail': 'fix', 'warn': 'recommended', 'pass': 'ok', 'unknown': 'unknown'}
+    labels = {'fail': 'fix', 'warn': 'suggested', 'pass': 'ok', 'unknown': 'unknown'}
     rows = []
     for h in items:
         how = ''

@@ -69,6 +69,8 @@ _NO_NAME = {'', 'na', 'unknown', 'unspecified', 'none'}
 _HEX40 = re.compile(r'^[0-9a-f]{40}$')
 MAX_AFFECTED = 80
 DESC_MAX_CHARS = 240
+DB_FILE = 'cvedb.sqlite'
+NVD_CVE_URL = 'https://nvd.nist.gov/vuln/detail/'
 MAX_VERSIONS = 16
 # Vendor "affected" entries from these two are Linux kernel and distribution
 # package listings (about a fifth of all records). They cannot match software

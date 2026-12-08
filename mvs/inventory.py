@@ -4,8 +4,8 @@ Software comes from four places:
   * applications, from system_profiler (Spotlight's index of .app bundles),
     with a plain walk of the Applications folders when that returns nothing
   * Homebrew formulae and casks, from "brew info --json=v2 --installed"
-  * a few runtimes that install as packages without an app (Node.js, Java,
-    python.org Python), from the installer receipts
+  * a few runtimes that install without an app: Node.js, Java and others from
+    the installer receipts, python.org Python from /Library/Frameworks/Python.framework
   * the macOS version, from sw_vers, and its update history, from
     /Library/Receipts/InstallHistory.plist
 """
@@ -100,7 +100,7 @@ def parse_profiler_apps(items):
         if not _keep_app(path):
             continue
         info = macutil.bundle_info(path) if os.path.isdir(path) else {}
-        name = macutil.clean_name(a.get('_name') or info.get('name') or '')
+        name = macutil.strip_invisible(a.get('_name') or info.get('name') or '')
         if path.endswith('/Firefox.app') and firefox_channel(path) == 'esr':
             name = 'Firefox ESR'
         out.append({
