@@ -304,6 +304,12 @@ class VendorRanges(unittest.TestCase):
         hirschmann = [{'v': '0', 'le': '07.0.02', 'status': 'affected'}, {'v': '06.0.07', 'status': 'unaffected'}]
         self.assertEqual(self.status('06.0.07', hirschmann)[0], 'unaffected')
         self.assertEqual(self.status('06.0.06', hirschmann)[0], 'affected')
+        bind = [{'v': '9.11.3-S1', 'le': '9.16.50-S1', 'status': 'affected'},
+                {'v': '9.0.0', 'le': '9.20.10', 'status': 'unaffected'}]
+        self.assertEqual(self.status('9.16.50-S1', bind)[0], 'affected')   # the narrower range decides
+        self.assertEqual(self.status('9.18.0', bind)[0], 'unaffected')
+        fp = [{'v': '<12.0.2 FP6, <14.0 FP4', 'status': 'affected'}]
+        self.assertEqual(self.status('12.0.2', fp, 'unaffected')[0], 'affected')
         chrome = [{'v': '130.0.1', 'lt': '130.0.1', 'status': 'affected'}]  # v == lt means "before"
         self.assertEqual(self.status('130.0.1', chrome)[0], 'unknown')
 

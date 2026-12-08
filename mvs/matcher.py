@@ -554,9 +554,12 @@ def parse_range(v):
 
 def parse_ranges(v):
     """Like parse_range, as a list: "<4.4.18, <5.2.9, <6.0.7" is one fix per line."""
-    comps = _COMPARATOR.findall((v.get('v') or '').strip())
+    text = (v.get('v') or '').strip()
+    comps = _COMPARATOR.findall(text)
     uppers = [(op, num) for op, num in comps if op in ('<', '<=')]
-    if v.get('lt') is None and v.get('le') is None and len(uppers) > 1 and len(uppers) == len(comps):
+    # "<12.0.2 FP6" names a fix pack the bound would lose, so it is not split.
+    if v.get('lt') is None and v.get('le') is None and len(uppers) > 1 and len(uppers) == len(comps) \
+            and not re.search(r'\d[0-9A-Za-z.\-+_]*\s+[A-Za-z]', text):
         lowest = min((num for _op, num in uppers), key=_nums)
         out = []
         for op, num in uppers:
@@ -622,7 +625,12 @@ def affected_status(version, entry):
     ranges = [r for v in entry.get('versions') or [] for r in parse_ranges(v)]
     hits = [r for r in ranges if _in_range(version, r)]
     if hits:
-        r = next((h for h in hits if h['status'] == 'unaffected'), hits[0])
+        # The narrowest range is the vendor's most specific statement: an
+        # affected "9.11.3-S1 to 9.16.50-S1" inside an unaffected "9.0.0 to
+        # 9.20.10". Ranges that start at the same place: unaffected wins.
+        start = max(_nums(h['lo']) if h['lo'] else [-1] for h in hits)
+        top = [h for h in hits if (_nums(h['lo']) if h['lo'] else [-1]) == start]
+        r = next((h for h in top if h['status'] == 'unaffected'), top[0])
         return r['status'], _detail(r)
     default = entry.get('default') or 'unknown'
     if default == 'affected' and (ranges or not entry.get('versions')):

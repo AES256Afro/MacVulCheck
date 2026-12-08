@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 2
-Current category / sweep: bugs #14
+Current category / sweep: bugs #15
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -77,6 +77,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 2 | bugs | 11 | 7 | 7 | 0 | no |
 | 2 | bugs | 12 | 3 | 3 | 0 | no |
 | 2 | bugs | 13 | 8 | 8 | 0 | no |
+| 2 | bugs | 14 | 2 | 2 | 0 | no |
 
 ### Stage 1 details
 
@@ -323,6 +324,12 @@ Bugs #13 (vendor and CPE shapes in the real database of 332,798 records, each ch
 - An app CPE `*:rc2` (320 / 193) matched every version; it names one pre-release only.
 - Tests `test_dialects_seen_in_real_records`, `test_one_fix_per_line`, `test_named_version_beats_a_wider_range`, `test_update_fields_name_one_build`. This Mac's own findings did not change (none of its products use these shapes).
 - Not checked: `changes` lists are dropped when records are trimmed, and with no raw feeds on disk their number is unknown.
+
+Bugs #14 (differential check: the matcher before and after sweep 13 run on all 115,299 vendor entries of the real database with 625,553 probe versions; 7,456 entries changed in 358 groups, 349 groups judged right)
+- "Unaffected wins when ranges overlap" also fired for a wide unaffected range around a narrow affected one (BIND: affected 9.11.3-S1 to 9.16.50-S1 inside unaffected 9.0.0 to 9.20.10): 8 entries. The narrowest matching range now decides, with unaffected winning only between ranges that start at the same place. This also fixes 6 Mattermost-style records that were already wrong before sweep 13.
+- "<12.0.2 FP6, <14.0 FP4" was split per line and lost the fix-pack word, so base 12.0.2 read as fixed. Bounds followed by a word are no longer split.
+- Both in `test_named_version_beats_a_wider_range` and `test_one_fix_per_line`'s neighbour asserts.
+- Left as found: `le: "V1 1.0.0.74"` (one record) reads as 1.1.0.0.74; an unaffected entry whose start equals its end means "below this" for some vendors and "this is the fix" for others (CVE-2026-87900); "5.12, 5.11, 5.10, 5.9 and older" covers only up to 5.9.
 
 ## Plan and milestones
 
