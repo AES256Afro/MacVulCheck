@@ -516,6 +516,9 @@ def unused_stamp(out_dir, stamp):
     """stamp, or stamp-2, stamp-3... when a run in the same second already took it.
     The JSON name is reserved by creating the file, so two runs starting together
     (the scheduled job and the window, say) cannot both get the same stamp."""
+    # Checked again here: the compare with earlier reports can take long enough for a
+    # user to swap the folder for a link after the run's first check.
+    macutil.refuse_user_links(out_dir)
     name, n = stamp, 1
     while True:
         taken = any(os.path.lexists(os.path.join(out_dir, pattern % name))
@@ -580,6 +583,7 @@ def write_json(path, result):
     # unused_stamp reserved this name by creating the file; replacing it would free the
     # name for another run until the new file appears, so write into the reserved one
     # when it is still the plain single-link file that was made.
+    macutil.refuse_user_links(os.path.dirname(path) or '.')
     try:
         fd = os.open(path, os.O_WRONLY | getattr(os, 'O_NOFOLLOW', 0) | os.O_NONBLOCK)
     except OSError:

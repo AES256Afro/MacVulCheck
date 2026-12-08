@@ -128,15 +128,34 @@ _SECRETS = [re.compile(p) for p in (
     r'(?i)([?&]sig=)[^&\s"\']+',
     # Any option named for a secret: --auth-token, --client-secret, --passphrase, --authtoken (ngrok).
     # The word must stand alone in the option name, so --passive and --keychain stay.
-    r'(?i)((?:^|\s)--?(?:[a-z0-9-]{0,30}[-_])?(?:api[_-]?key|authtoken|token|secret|pass(?:word|phrase)?|passwd'
-    r'|pwd|auth|key)(?:[-_][a-z0-9-]{0,30})?(?:[ \t]+|=))' + _VALUE,
+    # A bare --key or -key names a file or key ID (openssl -key server.key, gpg --recv-key),
+    # as does any --*-file option; a path or a word like "option" after it is not a secret.
+    r'(?i)((?:^|\s)--?(?![a-z0-9_-]{0,60}[-_]file(?:[ \t]|=))(?:(?:[a-z0-9-]{0,30}[-_])?(?:api[_-]?key|authtoken'
+    r'|token|secret|pass(?:word|phrase)?|passwd|pwd|pw|pin|credentials?|auth|oauth2-bearer)|[a-z0-9-]{0,30}[-_]key)(?:[-_][a-z0-9-]{0,30})?'
+    r'(?:[ \t]+|=))(?![/~.]|(?:options?|arguments?|parameters?|flags?|allows?)\b)' + _VALUE,
     r'(?i)(\b(?:\w{0,40}_)?pass[ \t]*=[ \t]*)' + _VALUE,
+    # STRIPE_KEY=, GITHUB_AUTH=, ?key= and ?jwt= in a URL, pw= in form data. Bare key= only in a URL.
+    r'(?i)(\b\w{1,40}_(?:key|auth|jwt|pw|pin)["\']?[ \t]*=[ \t]*)' + _VALUE,
+    r'(?i)([?&](?:key|auth|jwt|token|access_token|api_?key|pw|password|secret)=)[^&\s"\']+',
+    r'(?i)(\bpw[ \t]*=[ \t]*)' + _VALUE,
+    # Authorization has its own rule above, which keeps the scheme word.
+    r'(?i)(-H[ \t]*["\']?(?!(?:proxy-)?authorization:)[\w-]{0,40}(?:auth|token|key|secret)[\w-]{0,40}:[ \t]*)[^"\'\n]+',
+    r'(\bngrok\b[^|;\n]{0,40}?\bauthtoken[ \t]+)\S+',
+    r'(\bsecurity\s+add-\w+-password\b[^|;\n]{0,300}?\s-w[ \t]*)\S+',
+    r'(\bmongo\w{0,20}\b[^|;\n]{0,200}?\s(?:-p|--password)[ \t=]+)\S+',
+    r'(\bzip\b[^|;\n]{0,200}?\s-P[ \t]*)\S+',
+    r'(\b7z[a-z]?\b[^|;\n]{0,200}?\s-p)\S+',
+    r'(\bopenssl\b[^|;\n]{0,200}?\s-(?:k|pass(?:in|out)?)[ \t]+)\S+',
+    r'((?:^|\s)-U[ \t]*[^\s%]{1,200}%)\S+',
+    r'(\blftp\b[^|;\n]{0,200}?\s-u[ \t]*[^\s,]{1,200},)\S+',
+    r'(\bcurl\b[^|;\n]{0,200}?\s(?:-E|--cert)[ \t=]*[^\s:]{1,200}:)\S+',
     r'(\bdocker\b[^|;\n]{0,200}?\slogin\b[^|;\n]{0,200}?\s-p[ \t]+)\S+',
     r'(\bvault\s+login\s+(?:-\S+\s+){0,10})\S+',
     r'(hooks\.slack\.com/services/)\S+',
-    r'(://[^/\s:@]{1,200}:)[^@\s/]{1,200}(?=@)',
+    # //user:pass@host with or without a scheme (mount_smbfs //user:pw@nas/share).
+    r'((?:://|(?:^|[\s"\'=])//)[^/\s:@]{1,200}:)[^@\s/]{1,200}(?=@)',
     r'((?:^|\s)(?:-b|--cookie)[ \t=]*["\']?)(?=[^\s=;"\']{1,100}=)[^\s"\']+',
-    r'((?:^|\s)(?:-u|--user)[ \t=]*[^\s:]{1,200}:)\S+',
+    r'((?:^|\s)(?:-u|--user|--proxy-user)[ \t=]*[^\s:]{0,200}:)\S+',
     r'(\bmysql\w{0,20}\b[^|;\n]{0,200}?\s-p)\S+',
     r'(\bsshpass\b[^|;\n]{0,200}?\s-p[ \t]*)\S+',
     r'(\bredis-cli\b[^|;\n]{0,200}?\s-a[ \t]+)\S+',

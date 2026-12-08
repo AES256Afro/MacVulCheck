@@ -42,7 +42,9 @@ def app_home():
 
 def user_link(path):
     """The first part of path that is a link someone other than root made, or ''.
-    /var, /tmp and /etc are links too, but root's."""
+    /var, /tmp and /etc are links too, but root's. A file with a second hard link
+    counts: a user can hard-link a file of root's, such as /etc/sudoers, into a
+    folder of their own."""
     current = ''
     for part in os.path.abspath(path).split('/')[1:]:
         current += '/' + part
@@ -51,6 +53,8 @@ def user_link(path):
         except OSError:
             return ''
         if stat.S_ISLNK(st.st_mode) and st.st_uid != 0:
+            return current
+        if stat.S_ISREG(st.st_mode) and st.st_nlink > 1:
             return current
     return ''
 
@@ -278,7 +282,7 @@ def bundle_info(app_path):
     info = read_plist(os.path.join(app_path, 'Contents', 'Info.plist'))
     name = (info.get('CFBundleDisplayName') or info.get('CFBundleName') or
             os.path.splitext(os.path.basename(app_path.rstrip('/')))[0])
-    version = str(info.get('CFBundleShortVersionString') or info.get('CFBundleVersion') or '').strip()
+    version = strip_invisible(str(info.get('CFBundleShortVersionString') or info.get('CFBundleVersion') or ''))
     return {'name': strip_invisible(name), 'version': version,
             'bundle_id': str(info.get('CFBundleIdentifier') or ''),
             'executable': str(info.get('CFBundleExecutable') or '')}

@@ -349,6 +349,8 @@ def execute(args):
     machine cannot be checked. The desktop app calls this too."""
     started = time.time()
     notes = []
+    # Refused here too, before the check, so a long root run is not lost at the end.
+    macutil.refuse_user_links(args.out)
     live = not (args.demo or args.inventory)
     if live and not macutil.is_mac():
         say('This tool checks a Mac. On another system use --demo, or --inventory FILE '
