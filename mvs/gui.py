@@ -232,8 +232,12 @@ class App:
     def _bind_keys(self):
         # Tk's focus calls still name a widget while another app is in front; these events do not lie.
         self.active = True
-        self.root.bind('<Activate>', lambda e: setattr(self, 'active', True) if e.widget is self.root else None)
-        self.root.bind('<Deactivate>', lambda e: setattr(self, 'active', False) if e.widget is self.root else None)
+        # bind_all, so moving to the Explain window counts as staying in the app.
+        top = (tk.Tk, tk.Toplevel)
+        self.root.bind_all('<Activate>', lambda e: setattr(self, 'active', True)
+                           if isinstance(e.widget, top) else None, add='+')
+        self.root.bind_all('<Deactivate>', lambda e: setattr(self, 'active', False)
+                           if isinstance(e.widget, top) else None, add='+')
         # Command-R runs the check and Command-1 to 5 pick a tab, as in other Mac apps.
         self.root.bind_all('<Command-r>', lambda e: self.run_check())
         self.root.bind_all('<Command-o>', lambda e: self.open_file('html'))

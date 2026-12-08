@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 2
-Current category / sweep: bugs #5
+Current category / sweep: bugs #6
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -68,6 +68,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 2 | code quality | 4 | 0 | 0 | 0 | yes (retired: 3 clean in a row) |
 | 2 | bugs | 4 | 1 | 1 | 0 | no |
 | 2 | security | 4 | 0 | 0 | 0 | yes (retired: 3 clean in a row) |
+| 2 | bugs | 5 | 1 | 1 | 0 | no |
 
 ### Stage 1 details
 
@@ -250,6 +251,9 @@ Bugs #4
 - In the same kind of sandbox that breaks codesign, `xprotect status` reports launch and background scans as disabled while they are on (checked on this Mac: "disabled" inside, "enabled" outside). The report then advised turning on something already on. The codesign probe moved to `macutil.codesign_works()`; when it fails, XProtect scan status is left unknown instead of read.
 
 Security #4: clean (re-read actions, fix script rendering, report escaping and AI mapping storage after the sweep 1 to 3 changes). Retired after sweeps 2, 3 and 4.
+
+Bugs #5
+- The finish notification (quality of life #5) tracked only the main window's Activate/Deactivate events, so with the Explain window in front the app counted as in the background and would notify needlessly. The events are now bound for every window of the app. (Checked: a blocked `ps` already adds a "Process list not readable" note, so "0 processes" in a sandbox was explained in the report.)
 
 ## Plan and milestones
 
