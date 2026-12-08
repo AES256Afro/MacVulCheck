@@ -102,6 +102,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | visual | 3 | 1 | 1 | 0 | no |
 | 3 | usability | 3 | 1 | 1 | 0 | no |
 | 3 | quality of life | 3 | 0 | 0 | 0 | yes (retired: 3 clean in a row) |
+| 3 | optimization | 3 | 1 | 1 | 0 | no |
 
 ### Stage 1 details
 
@@ -451,6 +452,9 @@ Usability #3
 - Some settings report their current state as a sentence ("FileVault is Off.", "1 waiting: macOS 14.8."), so the sweep 1 row format gave "Now: FileVault is Off.. Goal: ...". The trailing full stop is dropped before the format. `test_findings_rows` uses such a value now (fails on the old code).
 
 Quality of life #3: clean. Other findings and AI help tabs on the demo at 1060x760: the action buttons follow the selected row (Run fix greyed for settings that need a person, Open Software Update offered), the AI tab explains what is sent where, saved mappings open from the tab. Quality of life retired (sweeps 1 to 3 clean).
+
+Optimization #3
+- Timed the other checks on this Mac, outside the sandbox: virus 1.5 s warm (3.7 s on a cold log cache), nearly all of it the 30-day `log show` query for XProtect Remediator, which cannot be cut from here; settings 0.25 s; malware 0.87 s, of which 0.72 s was `resolve_signatures` running codesign for 15 programs one after the other. Those checks now run in a pool of 8 threads: the malware check takes 0.33 to 0.5 s with the same 5 findings.
 
 ## Plan and milestones
 
