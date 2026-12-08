@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 2
-Current category / sweep: bugs #12
+Current category / sweep: bugs #13
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -75,6 +75,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 2 | bugs | 9 | 2 | 2 | 0 | no |
 | 2 | bugs | 10 | 1 | 1 | 0 | no |
 | 2 | bugs | 11 | 7 | 7 | 0 | no |
+| 2 | bugs | 12 | 3 | 3 | 0 | no |
 
 ### Stage 1 details
 
@@ -305,6 +306,11 @@ Bugs #11 (the real report and fix script read line by line, plus an independent 
 - "Do these first" called XProtect findings Critical while every other view shows them as High. It uses the finding's own severity now.
 - Coverage said "and macOS itself" when a snapshot had no macOS version. Both in `test_html_escapes_what_it_shows`.
 
+Bugs #12 (regression review of sweeps 10 and 11)
+- A "default affected" guess listed before a real inclusive range (`<= 1.6`, not an exact fix) stayed the best hit, and the sweep 10 veto then dropped both. A guess now never displaces or blocks a real range. Added to `test_default_affected_is_a_guess`, both entry orders.
+- `openssl@3` counted as pinned to its line because of the `@`, so 3.1.4 was told to plan a move to a nonexistent `openssl@3.6`. A formula is pinned only when its suffix carries the full line (`python@3.15`, not `openssl@3`). Test `test_major_only_formula_follows_its_major`.
+- With only the settings checked, Part 1 of the fix script was empty with no explanation. It now says "Software was not checked in this run." Added to `test_script_says_when_settings_were_not_checked`.
+
 ## Plan and milestones
 
 ### Stage 2 plan
@@ -325,7 +331,7 @@ M3. API key off the command line
 
 M4. Docs match the code
 - Goal: README file list, test count and window notes describe what ships.
-- Tasks: test count 105, `tests/test_window.py` listed, window behaviour section checked against gui.py.
+- Tasks: test count 106, `tests/test_window.py` listed, window behaviour section checked against gui.py.
 - Done when: the README numbers match `unittest` output. Status: done (bugs sweep 7).
 
 ## Close the Gaps

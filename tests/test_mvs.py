@@ -430,6 +430,14 @@ class Matching(unittest.TestCase):
                                 'versions': [{'v': '0', 'status': 'affected', 'lt': '1.22.3'}]})
         self.assertEqual(ids(match([cve], inv(app('go', '1.27.4', source='brew', brew='go')))), [])
         self.assertEqual(ids(match([cve], inv(app('go', '1.22.0', source='brew', brew='go')))), ['CVE-G'])
+        # A real range hit is kept whatever order the entries come in.
+        guess = {'vendor': 'golang', 'product': 'go', 'default': 'affected', 'versions': [{'v': '1.0', 'status': 'affected'}]}
+        real = {'vendor': 'golang', 'product': 'go', 'versions': [{'v': '0', 'status': 'affected', 'le': '1.6'}]}
+        other = {'vendor': 'golang', 'product': 'go', 'default': 'unaffected',
+                 'versions': [{'v': '2.0', 'status': 'affected', 'lt': '2.3'}]}
+        for order in ([guess, real, other], [real, guess, other]):
+            cve['affected'] = order
+            self.assertEqual(ids(match([cve], inv(app('go', '1.5', source='brew', brew='go')))), ['CVE-G'])
 
     def test_numbers_in_a_hand_written_inventory(self):
         r = match([], {'software': [{'name': 'VLC', 'version': 3.0, 'source': 'app'}, 'junk'],
@@ -529,6 +537,15 @@ class FixPlan(unittest.TestCase):
     def test_script_says_when_settings_were_not_checked(self):
         self.assertIn('# Settings were not checked', fix_matrix.render_fix_script([], None))
         self.assertIn('# Nothing to change.', fix_matrix.render_fix_script([], []))
+        self.assertIn('# Software was not checked', fix_matrix.render_fix_script(None, []))
+
+    def test_major_only_formula_follows_its_major(self):
+        cves = [aff_cve('CVE-O', 'openssl', 'openssl', [{'v': '3.1.0', 'status': 'affected', 'lt': '3.6.1'},
+                                                         {'v': '3.0.0', 'status': 'affected', 'lt': '3.0.18'}])]
+        found = match(cves, inv(app('openssl@3', '3.1.4', source='brew', brew='openssl@3')))['findings']
+        e = fix_matrix.build_plan(found)[0]
+        self.assertEqual(e['target_version'], '3.6.1')
+        self.assertNotIn('brew install', ' '.join(e['steps']))
 
     def test_plan(self):
         plan = fix_matrix.build_plan(self.findings())

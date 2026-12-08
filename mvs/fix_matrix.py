@@ -157,10 +157,15 @@ def build_plan(findings):
     return plan
 
 
+def _pinned_formula(formula, depth):
+    """python@3.15 holds one line; openssl@3 follows every 3.x release."""
+    return len(re.findall(r'\d+', formula.split('@', 1)[1])) >= depth
+
+
 def _pinned(finding, depth):
     """True for an install tied to one release line: python@3.15, Python 3.15 (python.org)."""
     if '@' in (finding.get('brew') or ''):
-        return True
+        return _pinned_formula(finding['brew'], depth)
     line = '.'.join(str(n) for n in _line(finding.get('installed_version'), depth))
     return depth >= 2 and bool(line) and re.search(r'(?<![\d.])%s(?![\d.])' % re.escape(line),
                                                    finding.get('product') or '') is not None
@@ -226,8 +231,8 @@ def _fill_method(entry, first):
                      % (entry['product'], goal))
     if entry['later_line_version']:
         move = ''
-        if '@' in formula:
-            depth = first.get('line_depth') or 1
+        depth = first.get('line_depth') or 1
+        if '@' in formula and _pinned_formula(formula, depth):
             move = ' (brew install %s@%s)' % (formula.split('@')[0], '.'.join(
                 str(n) for n in _line(entry['later_line_version'], depth)))
         n = entry['later_line_count']
@@ -263,8 +268,10 @@ def render_fix_script(plan, hardening=(), generated=''):
         '',
         '# ---- Part 1: updates ----',
     ]
+    if plan is None:
+        out.append('# Software was not checked in this run.')
     opened = set()
-    for e in plan:
+    for e in plan or ():
         if e['confidence'] == 'name':
             continue
         out.append('')

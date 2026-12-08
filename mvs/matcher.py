@@ -906,7 +906,8 @@ class Matcher:
             detail = dict(detail, open=False, basis='vendor',
                           unbounded=not detail['fixed'] and (
                               detail['range'] == 'all versions' or not entry.get('versions')))
-            if best is None or (detail['fix_exact'] and not best['fix_exact']):
+            if best is None or (best['range'] == _NOT_LISTED and detail['range'] != _NOT_LISTED) or \
+                    (detail['fix_exact'] and not best['fix_exact'] and detail['range'] != _NOT_LISTED):
                 best = detail
         # Enrichment entries often say "default affected" next to a few exact
         # versions; when another entry for the product clears this version,
