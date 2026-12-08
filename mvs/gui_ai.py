@@ -104,7 +104,7 @@ class AiPanel:
                   style='CardTitle.TLabel').pack(anchor='w', pady=(10, 2))
         self.tree = self.app._tree(tab, [('program', 'Program', 220, True), ('version', 'Version', 90, False),
                                          ('publisher', 'Publisher', 160, False),
-                                         ('records', 'CVE records by name', 130, False)], height=6)
+                                         ('records', 'Name matches', 130, False)], height=6)
         self.tree.tag_configure('saved', foreground='#3f6212')
         self.tree.tag_configure('named', foreground='#946200')
         self.tree.bind('<<TreeviewSelect>>', lambda e: self.save_button.configure(state='disabled'))

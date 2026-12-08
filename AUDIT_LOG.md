@@ -117,6 +117,8 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | new features | 6 | 0 | 0 | 0 | yes |
 | 3 | optimization | 6 | 0 | 0 | 0 | yes (retired: 3 clean in a row) |
 | 3 | readability | 5 | 12 | 11 | 0 | no |
+| 3 | visual | 7 | 1 | 1 | 0 | no |
+| 3 | usability | 7 | 0 | 0 | 0 | yes |
 
 ### Stage 1 details
 
@@ -518,6 +520,11 @@ Readability #5 (fifth independent review, 12 items; 11 fixed)
 - `ai.py` imports `matcher.COMPANY_WORDS` (was private).
 - Not done: dropping the unused `up_to_date` key from the antivirus entries, as it would change the JSON report's shape for anyone reading it.
 - Report output against the previous commit: only the "exploited in real attacks" lines of the fix script differ. Lint clean, 125 tests pass, window test passes.
+
+Visual #7
+- At 1060x760 the AI help tab's last column heading was cut to "CVE records by r". It is "Name matches" now, which fits its 130 px and matches the hint below the table ("Orange rows already match CVE records by name only").
+
+Usability #7: clean. Summary, Fix plan, Other findings and AI help at 1060x760 after the sweep 5 label and count changes: the Settings card says "7 suggested", the same word as the Other findings rows; the Area column keeps "Suggested" for settings worth changing but not failing, which is why they sort after the ones to fix.
 
 ## Plan and milestones
 
