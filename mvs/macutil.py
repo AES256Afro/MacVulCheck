@@ -1,4 +1,6 @@
-"""macOS helpers: command runner, property lists, preferences, console colors."""
+"""macOS helpers: command runner, property lists, preferences, console colors, and file
+reads and writes that stay safe in folders other accounts can change (and, under sudo,
+in the user's own)."""
 import json
 import os
 import shutil

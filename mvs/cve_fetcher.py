@@ -294,7 +294,7 @@ class CveStore:
     def __init__(self, path):
         d = os.path.dirname(os.path.abspath(path))
         # SQLite follows links and makes -wal and -shm files beside the database.
-        for name in (d, path, path + '-wal', path + '-shm', path + '-journal'):
+        for name in (path, path + '-wal', path + '-shm', path + '-journal'):
             macutil.refuse_user_links(name)
         os.makedirs(d, exist_ok=True)
         self.path = path

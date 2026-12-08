@@ -34,7 +34,7 @@ class Window(unittest.TestCase):
     def test_demo_result_fills_the_window(self):
         # The window reads its settings and the newest report from the checkout's own
         # data and reports folders; an empty folder keeps this Mac's files out of it.
-        folder = tempfile.mkdtemp(dir=os.environ.get('TMPDIR'))
+        folder = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, folder)
         for name in ('DATA', 'REPORTS'):
             patcher = mock.patch.object(gui, name, folder)

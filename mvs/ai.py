@@ -52,6 +52,10 @@ _FALLBACK_MODELS = {'claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-5', '
 MAX_ANSWER = 4 << 20
 
 
+# What a dropped or garbled connection raises: urllib gives OSError, http.client its own.
+_NET_ERRORS = (OSError,) + netutil.CUT_SHORT
+
+
 class ModelError(Exception):
     """A model request failed; the message is meant for the person."""
 
@@ -199,7 +203,7 @@ class OpenAIStyleClient:
             if e.code in (401, 403):
                 raise ModelError('%s refused the request (HTTP %d): check the API key.' % (self.base, e.code)) from e
             raise ModelError('%s answered HTTP %d: %s' % (self.base, e.code, detail)) from e
-        except (OSError, *netutil.CUT_SHORT) as e:
+        except _NET_ERRORS as e:
             raise ModelError('Could not reach %s (%s). Is the server running?'
                              % (self.base, getattr(e, 'reason', e))) from e
 
@@ -207,7 +211,7 @@ class OpenAIStyleClient:
         try:
             with self._send(path, body, timeout) as r:
                 return json.loads(self._read_all(r).decode('utf-8'))
-        except (OSError, *netutil.CUT_SHORT) as e:
+        except _NET_ERRORS as e:
             raise ModelError('%s stopped answering (%s).' % (self.base, e)) from e
         except ValueError:
             raise ModelError('%s did not answer with JSON.' % self.base) from None
@@ -223,7 +227,7 @@ class OpenAIStyleClient:
                     data = json.loads(self._read_all(r).decode('utf-8'))  # a server that ignores "stream"
                     return data['choices'][0]['message'].get('content') or ''
                 return self._read_stream(r)
-            except (OSError, *netutil.CUT_SHORT) as e:
+            except _NET_ERRORS as e:
                 raise ModelError('%s stopped answering (%s).' % (self.base, e)) from e
             except (ValueError, KeyError, IndexError, TypeError, AttributeError):
                 raise ModelError('Unexpected answer from %s.' % self.base) from None
