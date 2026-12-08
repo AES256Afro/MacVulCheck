@@ -988,10 +988,10 @@ class Matcher:
             hits.sort(key=lambda h: (h['open'], bool(h.get('unbounded')), not h['m'].get('ee'),
                                      not h['m'].get('ei')))
             best_hit = hits[0]
-            m = best_hit['m']
-            found = {'range': _criterion_text(best_hit['cpe'], m),
-                     'fixed': m.get('ee') or ('after ' + m['ei'] if m.get('ei') else ''),
-                     'fix_exact': bool(m.get('ee')), 'open': best_hit['open'],
+            crit = best_hit['m']
+            found = {'range': _criterion_text(best_hit['cpe'], crit),
+                     'fixed': crit.get('ee') or ('after ' + crit['ei'] if crit.get('ei') else ''),
+                     'fix_exact': bool(crit.get('ee')), 'open': best_hit['open'],
                      'unbounded': bool(best_hit.get('unbounded')), 'inferred': False, 'basis': 'NVD'}
             if best is None or (best['open'] and not found['open']) or \
                     (best['unbounded'] and not found['unbounded']) or \

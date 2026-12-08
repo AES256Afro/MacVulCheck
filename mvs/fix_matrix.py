@@ -77,11 +77,11 @@ def action_for(f):
         else:
             text = 'Install the latest macOS update from Software Update.'
     elif fixed and f.get('fix_exact'):
-        release = _PRE_RELEASE.match(fixed)
-        if release:
+        pre = _PRE_RELEASE.match(fixed)
+        if pre:
             # "Update Python to 3.16.0a2" would point people at an alpha.
             text = 'Update %s to %s or later (the fix first shipped in pre-release %s).' % (
-                what, release.group(1), fixed)
+                what, pre.group(1), fixed)
         else:
             text = 'Update %s to %s or later.' % (what, fixed)
     elif fixed:
@@ -275,6 +275,7 @@ def _comment(text):
 
 
 def sh_quote(text):
+    """text as one single-quoted bash word."""
     return "'%s'" % text.replace("'", "'\\''")
 
 

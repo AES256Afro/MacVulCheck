@@ -786,7 +786,8 @@ class App:
             iid = self.find_tree.insert('', 'end', tags=(sev,), values=(sev, area, finding))
             self.find_rows[iid] = (finding, detail, how)
             self.find_actions[iid] = action
-        self.tabs.tab(self.findings_tab, text='Other findings (%d)' % len(self.find_rows) if self.find_rows else 'Other findings')
+        self.tabs.tab(self.findings_tab, text='Other findings (%d)' % len(self.find_rows)
+                      if self.find_rows else 'Other findings')
         if self.find_rows:
             empty = 'Select a finding above.'
         elif all(result.get(k) is None for k in ('virus', 'malware', 'hardening')):

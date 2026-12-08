@@ -94,11 +94,11 @@ def count_by_severity(findings):
     return counts
 
 
-# Virus detections and serious malware leads come first, then updates, which
-# leave room at the end for settings.
+# Virus detections and serious malware leads come first, then updates; the
+# last _SETTING_STEPS_RESERVED slots are held for settings.
 _VIRUS_STEPS = 2
-_MALWARE_STEPS_UNTIL = 4
-_SETTING_STEPS_KEPT = 2
+_STEPS_THROUGH_MALWARE = 4
+_SETTING_STEPS_RESERVED = 2
 
 
 def first_steps(result, limit=8):
@@ -108,11 +108,11 @@ def first_steps(result, limit=8):
     for f in (virus.get('findings') or [])[:_VIRUS_STEPS]:
         steps.append((f.get('severity') or 'High', f['title'], f['fix']))
     for f in ((result.get('malware') or {}).get('findings') or []):
-        if f['severity'] in ('Critical', 'High') and len(steps) < _MALWARE_STEPS_UNTIL:
+        if f['severity'] in ('Critical', 'High') and len(steps) < _STEPS_THROUGH_MALWARE:
             steps.append((f['severity'], f['title'], f.get('fix') or ''))
     vuln = result.get('vulnerabilities') or {}
     for p in vuln.get('plan') or []:
-        if p['confidence'] == 'name' or len(steps) >= limit - _SETTING_STEPS_KEPT:
+        if p['confidence'] == 'name' or len(steps) >= limit - _SETTING_STEPS_RESERVED:
             continue
         if p['kev_count'] or p['worst_severity'] in ('Critical', 'High'):
             what = 'Update %s%s: closes %s%s' % (
@@ -294,8 +294,8 @@ def _virus(virus):
     h = virus.get('history') or {}
     if h.get('available'):
         out.append('<p>XProtect Remediator: %s from %s in the last %d days, '
-                   'last at %s.</p>' % (plural(h.get('scans', 0), 'scan result'), plural(h.get('plugins', 0), 'plug-in'), virus_scan.HISTORY_DAYS,
-                                        e(h.get('last_scan') or 'unknown')))
+                   'last at %s.</p>' % (plural(h.get('scans', 0), 'scan result'), plural(h.get('plugins', 0), 'plug-in'),
+                                        virus_scan.HISTORY_DAYS, e(h.get('last_scan') or 'unknown')))
     else:
         out.append('<p class="dim">XProtect Remediator history could not be read from the unified log%s.</p>'
                    % (': ' + e(h['error']) if h.get('error') else ''))

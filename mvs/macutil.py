@@ -130,23 +130,23 @@ _PLIST_ERRORS = (OSError, plistlib.InvalidFileException, xml.parsers.expat.Expat
                  AttributeError, OverflowError)
 
 
-def _load_plist(path, kind, empty):
+def _load_plist(path, kind):
     try:
         with open(path, 'rb') as f:
             data = plistlib.load(f)
-        return data if isinstance(data, kind) else empty
+        return data if isinstance(data, kind) else kind()
     except _PLIST_ERRORS:
-        return empty
+        return kind()
 
 
 def read_plist(path):
     """A property list file (XML or binary) as a dict, or {} when unreadable."""
-    return _load_plist(path, dict, {})
+    return _load_plist(path, dict)
 
 
 def read_plist_list(path):
     """A property list file whose top level is an array, or []."""
-    return _load_plist(path, list, [])
+    return _load_plist(path, list)
 
 
 def pref(domain, key, default=None):

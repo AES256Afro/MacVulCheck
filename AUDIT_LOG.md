@@ -98,6 +98,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | visual | 2 | 0 | 0 | 0 | yes |
 | 3 | quality of life | 2 | 0 | 0 | 0 | yes |
 | 3 | new features | 3 | 2 | 2 | 0 | no |
+| 3 | readability | 3 | 8 | 8 | 0 | no |
 
 ### Stage 1 details
 
@@ -431,6 +432,14 @@ Quality of life #2: clean. The report's section links, the matrix filter and sev
 New features #3
 - Product map: gitleaks, cloudflared and lz4 (Homebrew), LM Studio and Notion (apps). Chosen from the programs on this Mac with no mapping that have Mac-relevant CVE records; Battle.net (Windows builds named one by one) and Proton Mail (records about the web client) left out. On this Mac gitleaks moves from "possible match by name" to a counted finding.
 - Mapping gitleaks showed a vendor-range dialect: "< 8.30.1 affected" with a default of affected, description "prior to 8.30.1", flagged 8.30.1 itself as likely affected. When every affected range ends in an exclusive bound and the installed version is at or past all of them, the default no longer makes a guess. "Through X" bounds and single listed versions keep it, as they name no fix. Differential over all 115,299 vendor entries and 625,553 probes: 682 entries change, every change affected to unknown; a random sample of 20 all read "before X"/"prior to X" with the probe at or past X. Test `test_default_affected_stops_at_a_named_fix` (fails on the old code).
+
+Readability #3 (independent review of everything changed in Stage 3; 8 items applied; demo and real-snapshot outputs byte-identical, window test passes outside the sandbox)
+- `_eval_configs` no longer reuses the loop name `m` for the chosen criterion (`crit`); `action_for` names its match `pre`.
+- report budget constants renamed for what they limit (`_STEPS_THROUGH_MALWARE`, `_SETTING_STEPS_RESERVED`).
+- cve_fetcher writes the vendor-wide suffix once (`_ALL_PRODUCTS`).
+- actions imports `sh_quote` directly; `_load_plist` drops its redundant `empty` argument.
+- Two lines over 130 characters wrapped like their neighbours; docstrings on `sh_quote` and `_check_hot_file`.
+- Considered and kept: the HTML "Do these first" list says "FileVault is on (now: Off)". The window changed to "Now: ... Goal: ..." because its column cuts text off; the report shows the whole line, so it stays.
 
 ## Plan and milestones
 

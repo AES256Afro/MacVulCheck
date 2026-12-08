@@ -46,15 +46,18 @@ def name_key(vendor, product):
     return norm(vendor) + ':' + norm(product)
 
 
+_ALL_PRODUCTS = ':*'
+
+
 def every_product_key(vendor):
     """Key that stands for every product of a vendor. Real keys never end in
     '*', as norm() drops it; a CPE product of '-' already gives 'vendor:'."""
-    return norm(vendor) + ':*'
+    return norm(vendor) + _ALL_PRODUCTS
 
 
 def key_in(key, keys):
     """True when key is one of keys or belongs to a vendor named with every_product_key."""
-    return key in keys or key.split(':', 1)[0] + ':*' in keys
+    return key in keys or key.split(':', 1)[0] + _ALL_PRODUCTS in keys
 
 
 # ------------------------------------------------------------------ trim -----
@@ -255,7 +258,7 @@ class MemoryStore:
     def candidates(self, keys):
         found = {}
         for key in keys:
-            if key.endswith(':*'):
+            if key.endswith(_ALL_PRODUCTS):
                 hits = [c for k, v in self.by_key.items() if k.startswith(key[:-1]) for c in v]
             else:
                 hits = self.by_key.get(key, ())
@@ -329,7 +332,7 @@ class CveStore:
     def candidates(self, keys):
         """All records that name any of the given product keys."""
         keys, found = sorted(set(keys)), {}
-        for key in [k for k in keys if k.endswith(':*')]:
+        for key in [k for k in keys if k.endswith(_ALL_PRODUCTS)]:
             # ';' follows ':' in ASCII, so this range is every 'vendor:...' key and uses the index.
             rows = self.db.execute('SELECT c.n, c.data FROM idx JOIN cves c ON c.n = idx.n'
                                    ' WHERE idx.key >= ? AND idx.key < ?', (key[:-1], key[:-2] + ';'))

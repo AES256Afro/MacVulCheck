@@ -16,6 +16,7 @@ import tempfile
 from datetime import datetime
 
 from . import fix_matrix, macutil
+from .fix_matrix import sh_quote
 
 _PANE = 'x-apple.systempreferences:'
 SOFTWARE_UPDATE = ('Open Software Update', fix_matrix.SOFTWARE_UPDATE_URL, False)
@@ -126,12 +127,12 @@ def malware_action(finding):
 # ------------------------------------------------------------------- macOS --
 def shell_script(title, steps):
     """A script that shows each command before it runs it."""
-    lines = ['#!/bin/bash', "printf '\\033]0;%%s\\007' %s" % fix_matrix.sh_quote('MacVulCheck: ' + title),
-             'echo %s' % fix_matrix.sh_quote('MacVulCheck: ' + title)]
+    lines = ['#!/bin/bash', "printf '\\033]0;%%s\\007' %s" % sh_quote('MacVulCheck: ' + title),
+             'echo %s' % sh_quote('MacVulCheck: ' + title)]
     for i, (label, command) in enumerate(steps, 1):
         head = '[%d/%d] %s' % (i, len(steps), label) if len(steps) > 1 else label
-        lines += ['echo', 'echo %s' % fix_matrix.sh_quote(head), 'echo %s' % fix_matrix.sh_quote('> ' + command), command]
-    lines += ['echo', 'echo %s' % fix_matrix.sh_quote(
+        lines += ['echo', 'echo %s' % sh_quote(head), 'echo %s' % sh_quote('> ' + command), command]
+    lines += ['echo', 'echo %s' % sh_quote(
         'Finished. Read the output above, then run the check again in MacVulCheck to confirm.')]
     # The script deletes itself so fix scripts do not pile up in the temp folder.
     lines.append('rm -f "$0"; rmdir "$(dirname "$0")" 2>/dev/null')
