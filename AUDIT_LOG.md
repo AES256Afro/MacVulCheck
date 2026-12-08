@@ -120,6 +120,9 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | visual | 7 | 1 | 1 | 0 | no |
 | 3 | usability | 7 | 0 | 0 | 0 | yes |
 | 3 | new features | 7 | 1 | 1 | 0 | no |
+| 3 | visual | 8 | 0 | 0 | 0 | yes |
+| 3 | usability | 8 | 0 | 0 | 0 | yes |
+| 3 | new features | 8 | 0 | 0 | 0 | yes |
 
 ### Stage 1 details
 
@@ -529,6 +532,10 @@ Usability #7: clean. Summary, Fix plan, Other findings and AI help at 1060x760 a
 
 New features #7
 - With `--no-network`, or when the NVD update fails, the check runs on whatever CVE data is on disk, and the only sign of its age was the "last synchronised" date under Coverage. When the data is more than 14 days old the run now adds a note (CLI, report and window): "The CVE data is N days old (last updated DATE), so CVEs published since then are not checked. Run without --no-network to update it." Test `test_old_cve_data_gets_a_note`. This Mac's data is from today, so its report has no note.
+
+Visual #8 and usability #8: clean. Every tab at 1440x900 (recent sweeps looked only at the 1060x760 minimum): the four cards share the width evenly, "Do these first" and the findings list take the extra height, the detail pane wraps at its width, and the Summary buttons keep "Copy updates" apart on the right.
+
+New features #8: clean. Went over what a run tells the user about its own limits (data age, skipped parts, privacy-blocked folders, root-only cron table, name-only matches): each now has a note in the CLI, the report and the window.
 
 ## Plan and milestones
 
