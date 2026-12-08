@@ -212,7 +212,7 @@ def parse_clam_output(text):
 
 
 def run_clam_scan(kind='quick', path='', timeout=3600):
-    targets = [t for t in scan_targets(kind, path) if t and os.path.exists(t)]
+    targets = [t for t in scan_targets(kind, path) if os.path.exists(t)]
     result = {'engine': 'ClamAV', 'type': kind, 'path': ', '.join(targets), 'ok': False, 'seconds': 0,
               'message': '', 'hits': []}
     exe = find_clamscan()

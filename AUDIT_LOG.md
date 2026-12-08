@@ -145,6 +145,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 5 | code quality | 3 | 9 | 9 | 0 | no |
 | 5 | bugs | 4 | 4 | 4 | 0 | no |
 | 5 | security | 4 | 6 | 5 | 0 | no |
+| 5 | code quality | 4 | 6 | 6 | 0 | no |
 
 ### Stage 1 details
 
@@ -655,6 +656,14 @@ Security #4 (independent review of the whole repo; every finding reproduced by t
 - Control characters in a program name (a terminal escape) reached the echo lines of the Terminal script and could redraw what the window shows. `macutil.strip_invisible` drops control characters as well as format characters, and the script strips its title and labels. In `test_shell_script`.
 - Noted, not changed: `matcher.clean_name` is quadratic, 5.6 s on a 64 KB name; names from system_profiler are at most 255 bytes, so only a hand-made `--inventory` snapshot can reach it.
 - Held: the AI settings file stores the address and the keychain reference apart, so an edited settings file can send a saved key to another address, and a hosted API may be given as `http://`. Binding the key to its address and requiring https change how a credential is stored and sent (see Held for approval).
+
+Code quality #4 (independent review of the sweep 4 changes; demo report, JSON and fix plan byte-identical)
+- `setting_action` kept an `open "..."` branch that no real check reaches (the one check that emits it has a page in `SETTING_PAGES`), with a list of two "known pages" and a comment promising more. An `open` step is now neither run nor opened; `_KNOWN_PAGES` is gone.
+- The colon value pattern in `ai.redact` was written out twice: `_COLON_VALUE`.
+- A dead `t and` in `run_clam_scan`.
+- Tests in the wrong place: the ClamAV path check moved from `test_shell_script` to its own `test_custom_target_is_absolute` (with the empty path), a redaction case from `test_plan_entries` to the redaction table, and the off-map hint check from `test_settings` to `test_plan_entries`, now asserting where the button goes (the CVE page). A `MAP_SITES` assertion that another test already covers is gone.
+- Not changed: the window refuses Run for any result with a mode note; today only the demo has one in the window, and an `--inventory` snapshot added later should be refused too.
+- One suite run (of 21) had an error while two reviewers were running the same suite in this folder; 20 runs in a row after it passed.
 
 ## Stage 4: midpoint review
 

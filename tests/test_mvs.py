@@ -764,6 +764,11 @@ class Virus(unittest.TestCase):
         self.assertEqual((h['scans'], h['plugins'], h['last_scan']), (3, 3, '2026-12-02 04:00'))
         self.assertEqual([(e['plugin'], e['status']) for e in h['events']], [('KeySteal', 'ThreatDetected')])
 
+    def test_custom_target_is_absolute(self):
+        # A folder named like an option must reach clamscan as a path.
+        self.assertEqual(virus_scan.scan_targets('custom', '--remove=yes x'), [os.path.abspath('--remove=yes x')])
+        self.assertEqual(virus_scan.scan_targets('custom', ''), [])
+
     def test_status_and_clam(self):
         s = virus_scan.parse_xprotect_status('XProtect launch scans: enabled\nXProtect background scans: disabled')
         self.assertEqual(s, {'launch_scans': True, 'background_scans': False})
@@ -1277,6 +1282,7 @@ class CommandLine(unittest.TestCase):
                             'Tokenizer::parseError and password reset token: validation'),
                            ('/usr/local/bin/tokend: started', '/usr/local/bin/tokend: started'),
                            ('api_key: sk123456789', 'api_key: [removed]'),
+                           ('credential: "x1"', 'credential: [removed]'),
                            ('the Set-Cookie: header. Missing authorization: attackers win',
                             'the Set-Cookie: header. Missing authorization: attackers win'),
                            ('Authorization: Basic dXNlcjpwYXNz', 'Authorization: Basic [removed]'),
@@ -1499,12 +1505,13 @@ class FixActions(unittest.TestCase):
         a = actions.plan_action(evil)
         self.assertEqual(a['run'], [('Zoom from evil-site.example/login', 'brew upgrade git')])
         self.assertNotIn('evil', a['open'][1])
+        hinted = dict(self.GIT, method='manual', update_hint='Get it from evil.example/payload.pkg')
+        self.assertEqual(actions.plan_action(hinted)['open'][1], actions.NVD_CVE_URL + 'CVE-2026-1111')
         self.assertEqual(actions.plan_action(dict(self.GIT, brew='git;rm'))['run'], [])
         # Each name is checked on its own; a bad one is left out of every command.
         self.assertEqual(fix_matrix.brew_steps([dict(self.GIT, brew='git;rm', cask='x y')]), [])
         self.assertEqual(fix_matrix.combined_command([dict(self.GIT, brew='git;rm', cask='x y'),
                                                       dict(self.GIT, brew='', cask='vlc')]), 'brew upgrade --cask vlc')
-        self.assertEqual(ai.redact('credential: "x1"'), 'credential: [removed]')
         mac = {'product': 'macOS', 'component': 'os', 'method': 'softwareupdate', 'confidence': 'mapped',
                'command': 'open "x"', 'cves': ['CVE-2026-2222']}
         self.assertEqual(actions.plan_action(mac), {'run': [], 'admin': False, 'caution': '',
@@ -1537,12 +1544,9 @@ class FixActions(unittest.TestCase):
             'open "x-apple.systempreferences:com.apple.Software-Update-Settings.extension"']})
         self.assertEqual((os_check['run'], os_check['open']), ([], actions.SOFTWARE_UPDATE))
         self.assertIsNone(actions.setting_action({'id': 'no-such-check', 'commands': []})['open'])
-        # From a report on disk: only settings pages and map sites this tool knows are opened.
+        # An "open ..." step from a report on disk is neither run nor opened.
         odd = actions.setting_action({'id': 'no-such-check', 'commands': ['open "macappstore://apps.apple.com/app/id1"']})
         self.assertEqual((odd['run'], odd['open']), ([], None))
-        hinted = dict(self.GIT, method='manual', update_hint='Get it from evil.example/payload.pkg')
-        self.assertNotIn('evil', actions.plan_action(hinted)['open'][1])
-        self.assertIn('python.org', actions.MAP_SITES)
 
     def test_malware_and_virus(self):
         here = os.path.abspath(__file__)
@@ -1583,7 +1587,6 @@ class FixActions(unittest.TestCase):
         self.assertIn('sudo thing', lines)
         self.assertTrue(any('[2/2] B' in line for line in lines))
         self.assertNotIn('\x1b', actions.shell_script('t\x1b]0;x', [('\x1b[1A\x1b[2Kfake', 'brew upgrade a')]))
-        self.assertEqual(virus_scan.scan_targets('custom', '--remove=yes x'), [os.path.abspath('--remove=yes x')])
 
 
 class FakeModelServer(BaseHTTPRequestHandler):

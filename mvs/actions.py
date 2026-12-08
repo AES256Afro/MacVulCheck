@@ -61,10 +61,8 @@ SETTING_PAGES = {
 _SITE = re.compile(r'\bfrom ((?:[a-z0-9-]+\.)+[a-z]{2,}(?:/[a-z0-9._/-]*[a-z0-9/])?)', re.I)
 _CVE_ID = re.compile(r'^CVE-\d{4}-\d{4,}$')
 _OPEN_URL = re.compile(r'^open "([^"]+)"$')
-# What an Open button may lead to when the text came from a report on disk: the sites
-# the product map names, and the settings pages this tool itself links.
+# The only sites a plan's Open button may lead to: the hint can come from a report on disk.
 MAP_SITES = {m.group(1).lower() for p in matcher.PRODUCTS for m in [_SITE.search(p['update'] or '')] if m}
-_KNOWN_PAGES = {fix_matrix.SOFTWARE_UPDATE_URL, fix_matrix.APP_STORE_UPDATES_URL}
 
 
 def _action(run=(), admin=False, open=None, caution=''):
@@ -101,11 +99,8 @@ def run_all_action(plan):
 def setting_action(check):
     run, page = [], SETTING_PAGES.get(check.get('id'))
     for command in check.get('commands') or []:
-        m = _OPEN_URL.match(command.strip())
-        if m:
-            if m.group(1) in _KNOWN_PAGES:
-                page = page or ('Open System Settings', m.group(1), False)
-        else:
+        # An "open ..." step is what SETTING_PAGES covers; it is neither run nor opened.
+        if not _OPEN_URL.match(command.strip()):
             run.append((check.get('title') or 'Change the setting', command))
     admin = any(c.lstrip().startswith('sudo ') for _label, c in run)
     return _action(run, admin=admin, open=page, caution=check.get('caution') or '')
