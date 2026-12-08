@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 2
-Current category / sweep: bugs #11
+Current category / sweep: bugs #12
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -74,6 +74,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 2 | bugs | 8 | 6 | 6 | 0 | no |
 | 2 | bugs | 9 | 2 | 2 | 0 | no |
 | 2 | bugs | 10 | 1 | 1 | 0 | no |
+| 2 | bugs | 11 | 7 | 7 | 0 | no |
 
 ### Stage 1 details
 
@@ -295,6 +296,15 @@ Bugs #10 (end to end: a real offline check of this Mac outside the sandbox, resu
 - Checked and left: Python 3.14.7 told to go to 3.16.0 is what PSF's records say until backport ranges are added; libssh2 "after 1.11.1" is NVD's open range; Firefox counts were checked in Stage 1.
 - For Stage 3: the Go project names packages (`Go toolchain / cmd/go`, `Go standard library / net/http`), which the `go` map entry does not cover; some CVEs say "On Windows" only in the description and still match.
 
+Bugs #11 (the real report and fix script read line by line, plus an independent review of the data passed between modules, with real runs for each `--skip` combination and hand-made snapshots)
+- The real report told `python@3.15` "update to 3.16.0" with `brew upgrade python@3.15`, which stays on 3.15. Installs pinned to a release line (a versioned formula, or a python.org install named for its line) now get "the current release" as the target, and the newer line as a planned move, with `brew install python@3.16` for formulae. The note also goes into the fix script next to brew and Software Update commands. Test `test_versioned_formula_is_not_told_to_jump_lines`.
+- `--inventory` checked that keys existed, not their types: `"os": null`, `"os": {"version": 14}` or a missing `os` ended in a traceback. The snapshot loader now settles the shapes; only a `software` list is required. Test `test_snapshot_shapes_are_settled`.
+- A run that checked nothing (no CVE data with `--inventory`, or `--demo --skip vulnerabilities`) wrote a report saying "Nothing urgent was found" and exited 0. The first is now a failure naming the reason, the second a usage error. Tests `test_nothing_checked_is_a_failure`, `test_argument_checks`.
+- The report said the fix script holds the setting commands, but the script was written only when the software part ran. It is now written when either part ran, and says "Settings were not checked" when they were not. Test `test_script_says_when_settings_were_not_checked`.
+- Two copies of one app at different paths merged into one plan entry with every CVE counted twice and one copy's update method. Plan entries are now per install. Test `test_two_copies_are_two_plan_entries`.
+- "Do these first" called XProtect findings Critical while every other view shows them as High. It uses the finding's own severity now.
+- Coverage said "and macOS itself" when a snapshot had no macOS version. Both in `test_html_escapes_what_it_shows`.
+
 ## Plan and milestones
 
 ### Stage 2 plan
@@ -315,7 +325,7 @@ M3. API key off the command line
 
 M4. Docs match the code
 - Goal: README file list, test count and window notes describe what ships.
-- Tasks: test count 100, `tests/test_window.py` listed, window behaviour section checked against gui.py.
+- Tasks: test count 105, `tests/test_window.py` listed, window behaviour section checked against gui.py.
 - Done when: the README numbers match `unittest` output. Status: done (bugs sweep 7).
 
 ## Close the Gaps

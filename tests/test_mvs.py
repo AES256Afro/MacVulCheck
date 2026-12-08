@@ -507,6 +507,29 @@ class FixPlan(unittest.TestCase):
                                app('git', '2.50.1', 'Homebrew', source='brew', brew='git'),
                                os_info=SEQUOIA))['findings']
 
+    def test_versioned_formula_is_not_told_to_jump_lines(self):
+        cves = [aff_cve('CVE-9', 'python', 'python', [{'v': '0', 'status': 'affected', 'lt': '3.16.0'}])]
+        found = match(cves, inv(app('python@3.15', '3.15.2', source='brew', brew='python@3.15')))['findings']
+        e = fix_matrix.build_plan(found)[0]
+        self.assertEqual((e['target_version'], e['later_line_version'], e['later_line_count']), ('', '3.16.0', 1))
+        self.assertIn('to the current release', e['steps'][0])
+        self.assertIn('(brew install python@3.16)', ' '.join(e['steps']))
+        self.assertIn('# 1 of these CVEs is fixed only in 3.16.0', fix_matrix.render_fix_script([e]))
+        # A plain formula does move lines when upgraded.
+        found = match(cves, inv(app('python', '3.15.2', source='brew', brew='python')))['findings']
+        self.assertEqual(fix_matrix.build_plan(found)[0]['target_version'], '3.16.0')
+
+    def test_two_copies_are_two_plan_entries(self):
+        cves = [cfg_cve('CVE-1', ('cpe:2.3:a:videolan:vlc_media_player:*:*:*:*:*:*:*:*', {'ee': '3.0.21'}))]
+        a = app('VLC', '3.0.16', 'VideoLAN', cask='vlc')
+        b = dict(a, path='/Users/Shared/Applications/VLC.app', cask='')
+        plan = fix_matrix.build_plan(match(cves, inv(a, b))['findings'])
+        self.assertEqual([(p['cve_count'], p['method']) for p in plan], [(1, 'brew'), (1, 'manual')])
+
+    def test_script_says_when_settings_were_not_checked(self):
+        self.assertIn('# Settings were not checked', fix_matrix.render_fix_script([], None))
+        self.assertIn('# Nothing to change.', fix_matrix.render_fix_script([], []))
+
     def test_plan(self):
         plan = fix_matrix.build_plan(self.findings())
         py = [p for p in plan if p['product'].startswith('Python')][0]
@@ -854,6 +877,9 @@ class Reports(unittest.TestCase):
         self.assertNotIn('href="javascript', html)
         self.assertIn('CVE-X', html)
         self.assertEqual(report.first_steps(result)[0][0], 'High')
+        self.assertIn('0 installed programs.', html)  # no macOS version, so macOS was not checked
+        result['virus'] = {'findings': [{'severity': 'High', 'title': 'XProtect is off', 'fix': 'x'}]}
+        self.assertEqual(report.first_steps(result)[0][:2], ('High', 'XProtect is off'))
 
 
 class Hostile(unittest.TestCase):
@@ -929,9 +955,40 @@ class CommandLine(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             self.assertEqual(macvulnscan.parse_args(['--scan-path', folder]).scan, 'custom')
         for argv in (['--scan-path', '/no/such/folder'],
-                     ['--skip=vulnerabilities', '--skip=virus', '--skip=malware', '--skip=hardening']):
+                     ['--skip=vulnerabilities', '--skip=virus', '--skip=malware', '--skip=hardening'],
+                     ['--demo', '--skip=vulnerabilities']):
             with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 macvulnscan.parse_args(argv)
+
+    def test_snapshot_shapes_are_settled(self):
+        from mvs.inventory import load_snapshot
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 's.json')
+            for raw, os_info in (({'os': None, 'software': [], 'updates': None}, {}),
+                                 ({'software': ['junk', {'name': 'x'}]}, {}),
+                                 ({'os': {'version': 14, 'major': 14}, 'software': []},
+                                  {'version': '14', 'major': 14})):
+                with open(path, 'w') as f:
+                    json.dump(raw, f)
+                inv = load_snapshot(path)
+                self.assertEqual((inv['os'], inv['updates']), (os_info, []))
+                self.assertTrue(all(isinstance(i, dict) for i in inv['software']))
+            with open(path, 'w') as f:
+                json.dump({'os': {}, 'software': None}, f)
+            with self.assertRaises(ValueError):
+                load_snapshot(path)
+
+    def test_nothing_checked_is_a_failure(self):
+        import macvulnscan
+        with tempfile.TemporaryDirectory() as folder:
+            snap = os.path.join(folder, 's.json')
+            with open(snap, 'w') as f:
+                json.dump({'software': []}, f)
+            os.makedirs(os.path.join(folder, 'data'))
+            args = macvulnscan.parse_args(['--inventory', snap, '--no-network', '--data-dir',
+                                           os.path.join(folder, 'data'), '--out', folder])
+            with mock.patch.object(macvulnscan, 'say', lambda *a: None), self.assertRaises(RuntimeError):
+                macvulnscan.execute(args)
 
 
 class FixActions(unittest.TestCase):

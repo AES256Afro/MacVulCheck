@@ -99,7 +99,7 @@ def first_steps(result, limit=8):
     steps = []
     virus = result.get('virus') or {}
     for f in (virus.get('findings') or [])[:2]:
-        steps.append(('Critical', f['title'], f['fix']))
+        steps.append((f.get('severity') or 'High', f['title'], f['fix']))
     for f in ((result.get('malware') or {}).get('findings') or []):
         if f['severity'] in ('Critical', 'High') and len(steps) < 4:
             steps.append((f['severity'], f['title'], f.get('fix') or ''))
@@ -366,7 +366,8 @@ def _coverage(vuln, inventory):
     other = [c for c in cov if c['status'] in ('not-comparable', 'no-version')]
     named = [c for c in cov if c['status'] == 'name-matched']
     nodata = [c for c in cov if c['status'] == 'no-data']
-    parts = ['%s and macOS itself.' % plural(len(inventory.get('software') or []), 'installed program'),
+    parts = ['%s%s.' % (plural(len(inventory.get('software') or []), 'installed program'),
+                        ' and macOS itself' if (inventory.get('os') or {}).get('version') else ''),
              '%d %s in the product map and compared version by version.' % (
                  len(checked), 'is' if len(checked) == 1 else 'are')]
     if named:

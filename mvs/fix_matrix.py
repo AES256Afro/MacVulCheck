@@ -115,17 +115,24 @@ def build_plan(findings):
     """One entry per product."""
     groups = {}
     for f in findings:
-        groups.setdefault((f.get('component'), f.get('product'), f.get('installed_version')),
-                          []).append(f)
+        # Two copies of one app (/Applications and ~/Applications) are two
+        # installs to update, each with its own CVE count.
+        groups.setdefault((f.get('component'), f.get('product'), f.get('installed_version'),
+                           f.get('path') or '', f.get('source') or ''), []).append(f)
     plan = []
-    for (component, product, installed), items in groups.items():
+    for (component, product, installed, _path, _source), items in groups.items():
         items.sort(key=sort_key)
         first = items[0]
         depth = first.get('line_depth') or 1
         exact = [f['fixed_in'] for f in items if f.get('fix_exact') and f.get('fixed_in')]
         same = [v for v in exact if _line(v, depth) == _line(installed, depth)]
-        target = _max_version(same or exact)
-        later = _max_version(exact) if same else ''
+        if same or not _pinned(first, depth):
+            target = _max_version(same or exact)
+            later = _max_version(exact) if same else ''
+        else:
+            # Updating python@3.15 or a python.org 3.15 install stays on 3.15,
+            # so a fix only in a newer line is a move, not an update.
+            target, later = '', _max_version(exact)
         if later and compare_versions(later, target) <= 0:
             later = ''
         later_count = sum(1 for v in exact if _line(v, depth) != _line(installed, depth)) if later else 0
@@ -148,6 +155,15 @@ def build_plan(findings):
     plan.sort(key=lambda e: (e['confidence'] == 'name', not e['kev_count'],
                              -severity_rank(e['worst_severity']), -e['cve_count']))
     return plan
+
+
+def _pinned(finding, depth):
+    """True for an install tied to one release line: python@3.15, Python 3.15 (python.org)."""
+    if '@' in (finding.get('brew') or ''):
+        return True
+    line = '.'.join(str(n) for n in _line(finding.get('installed_version'), depth))
+    return depth >= 2 and bool(line) and re.search(r'(?<![\d.])%s(?![\d.])' % re.escape(line),
+                                                   finding.get('product') or '') is not None
 
 
 def _max_version(versions):
@@ -176,8 +192,10 @@ def _fill_method(entry, first):
                 'About This Mac' if entry['component'] == 'os' else 'Safari > About Safari',
                 entry['target_version']))
         if entry['component'] == 'os' and entry['later_line_version']:
-            steps.append('%d of these CVEs are fixed only in macOS %s, a newer major release. '
-                         'Plan the upgrade.' % (entry['later_line_count'], entry['later_line_version']))
+            n = entry['later_line_count']
+            entry['line_note'] = ('%d of these CVEs %s fixed only in macOS %s, a newer major release. '
+                                  'Plan the upgrade.' % (n, 'is' if n == 1 else 'are', entry['later_line_version']))
+            steps.append(entry['line_note'])
         return
     if entry['confidence'] == 'name':
         steps.append('This match was made by name only. Open the CVE and confirm it is about '
@@ -207,9 +225,16 @@ def _fill_method(entry, first):
         steps.append('Update %s %s from the vendor\'s site or its built-in updater.'
                      % (entry['product'], goal))
     if entry['later_line_version']:
-        steps.append('%d of these CVEs are fixed only in %s, a newer release line. '
-                     'Plan the move to that line.' % (entry['later_line_count'],
-                                                      entry['later_line_version']))
+        move = ''
+        if '@' in formula:
+            depth = first.get('line_depth') or 1
+            move = ' (brew install %s@%s)' % (formula.split('@')[0], '.'.join(
+                str(n) for n in _line(entry['later_line_version'], depth)))
+        n = entry['later_line_count']
+        entry['line_note'] = ('%d of these CVEs %s fixed only in %s, a newer release line. '
+                              'Plan the move to that line%s.' % (n, 'is' if n == 1 else 'are',
+                                                                 entry['later_line_version'], move))
+        steps.append(entry['line_note'])
     if entry['no_fixed_version_count']:
         n = entry['no_fixed_version_count']
         steps.append('%s no exact fixed version on record: read %s.' % (
@@ -246,6 +271,9 @@ def render_fix_script(plan, hardening=(), generated=''):
         out.append(_comment('%s %s: %s, worst %s%s' % (
             e['product'], e['installed_version'], plural(e['cve_count'], 'CVE'), e['worst_severity'],
             ', %d exploited in the wild' % e['kev_count'] if e['kev_count'] else '')))
+        if e.get('line_note') and e['method'] != 'manual':
+            # Updating stays on the installed line; say what that leaves open.
+            out.append(_comment(e['line_note']))
         if e['method'] == 'brew':
             out.append('echo %s' % _quote('Updating ' + e['product']))
             out.append(e['command'])
@@ -261,9 +289,11 @@ def render_fix_script(plan, hardening=(), generated=''):
         else:
             out.append('# No Homebrew or App Store package for this one. Do it by hand:')
             out.extend(_comment('  ' + s) for s in e['steps'])
-    todo = [h for h in hardening if h.get('status') in ('fail', 'warn') and h.get('commands')]
+    todo = [h for h in hardening or () if h.get('status') in ('fail', 'warn') and h.get('commands')]
     out += ['', '# ---- Part 2: settings (commented out on purpose) ----']
-    if not todo:
+    if hardening is None:
+        out.append('# Settings were not checked in this run.')
+    elif not todo:
         out.append('# Nothing to change.')
     for h in todo:
         out.append('')

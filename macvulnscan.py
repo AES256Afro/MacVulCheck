@@ -78,6 +78,8 @@ def parse_args(argv=None):
         p.error('--scan custom needs --scan-path')
     if args.demo and args.inventory:
         p.error('--demo and --inventory cannot be combined')
+    if (args.demo or args.inventory) and 'vulnerabilities' in (args.skip or []):
+        p.error('--demo and --inventory check software only, so --skip vulnerabilities leaves nothing')
     return args
 
 
@@ -293,6 +295,9 @@ def execute(args):
             virus = result['virus'] or VirusScanner().run()
             result['hardening'] = run_hardening(args, inventory, virus)
     result['meta']['elapsed'] = int(time.time() - started)
+    if all(result[k] is None for k in ('vulnerabilities', 'virus', 'malware', 'hardening')):
+        # A report saying "nothing urgent" would read as a clean bill of health.
+        raise RuntimeError('nothing could be checked' + (': ' + ' '.join(notes) if notes else ''))
 
     os.makedirs(args.out, exist_ok=True)
     stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
@@ -305,12 +310,13 @@ def execute(args):
     if result['vulnerabilities'] is not None:
         report.write_csv(paths['csv'], result)
         say('  %s' % paths['csv'])
-        paths['sh'] = os.path.join(args.out, 'fix-plan-%s.sh' % stamp)
-        fix_matrix.write_fix_script(paths['sh'], result['vulnerabilities']['plan'],
-                                    result['hardening'] or (), result['meta']['generated'])
-        say('  %s  (review it, then run it with bash to apply the updates)' % paths['sh'])
     else:
         del paths['csv']
+    if result['vulnerabilities'] is not None or result['hardening'] is not None:
+        paths['sh'] = os.path.join(args.out, 'fix-plan-%s.sh' % stamp)
+        fix_matrix.write_fix_script(paths['sh'], (result['vulnerabilities'] or {}).get('plan') or [],
+                                    result['hardening'], result['meta']['generated'])
+        say('  %s  (review it, then run it with bash to apply the updates)' % paths['sh'])
     for note in notes:
         say(c('  note: ' + note, 'gray'))
     return {'code': 2 if is_urgent(result) else 0, 'result': result, 'paths': paths}

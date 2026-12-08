@@ -323,9 +323,15 @@ def save_snapshot(inventory, path):
 def load_snapshot(path):
     with open(path, 'r', encoding='utf-8') as f:
         inv = json.load(f)
-    if not isinstance(inv, dict) or 'os' not in inv or 'software' not in inv:
-        raise ValueError('not an inventory snapshot (needs "os" and "software")')
-    inv.setdefault('updates', [])
+    if not isinstance(inv, dict) or not isinstance(inv.get('software'), list):
+        raise ValueError('not an inventory snapshot (needs a "software" list)')
+    # Snapshots can be written by hand or by other tools: settle the shapes here
+    # so the rest of the run can trust them.
+    os_info = inv.get('os') if isinstance(inv.get('os'), dict) else {}
+    inv['os'] = {k: v if k == 'major' else str(v) for k, v in os_info.items() if v is not None}
+    inv['software'] = [i for i in inv['software'] if isinstance(i, dict)]
+    inv['updates'] = [u for u in inv.get('updates') or [] if isinstance(u, dict)] \
+        if isinstance(inv.get('updates'), list) else []
     return inv
 
 
