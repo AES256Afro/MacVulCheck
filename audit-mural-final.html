@@ -36,8 +36,8 @@ li{margin:4px 0}
 <div class="grid">
   <div class="card"><span class="big">147</span>sweeps over stages 1, 2, 3 and 5</div>
   <div class="card"><span class="big">408</span>issues found, 404 fixed, 0 blocked, 4 left as is with a reason</div>
-  <div class="card"><span class="big">70 &rarr; 162</span>tests, plus a window test and a CI workflow</div>
-  <div class="card"><span class="big">3</span>questions held for the owner</div>
+  <div class="card"><span class="big">70 &rarr; 165</span>tests, plus a window test and a CI workflow</div>
+  <div class="card"><span class="big">3</span>held questions, all approved and done</div>
 </div>
 
 <h2>Done</h2>
@@ -105,7 +105,7 @@ li{margin:4px 0}
 <tbody>
 <tr><td>M1 Window smoke test in the suite</td><td class="done">Done</td></tr>
 <tr><td>M2 Helper receipts do not shadow the app</td><td class="done">Done</td></tr>
-<tr><td>M3 AI key passed to <code>security</code> on stdin</td><td class="held">Held: changes how a credential is stored</td></tr>
+<tr><td>M3 AI key passed to <code>security</code> on stdin</td><td class="done">Done after approval: stored and read back on the real keychain</td></tr>
 <tr><td>M4 Docs match the code</td><td class="done">Done</td></tr>
 <tr><td>M5 Python and Node packages (osv.dev)</td><td class="done">Done</td></tr>
 <tr><td>M6 Scheduled weekly check</td><td class="done">Done; not loaded into launchd here</td></tr>
@@ -129,9 +129,9 @@ li{margin:4px 0}
 <table>
 <thead><tr><th>Item</th><th>Why</th></tr></thead>
 <tbody>
-<tr><td class="held">Push 84 local commits</td><td>Publishes to the public repo; the owner decides.</td></tr>
-<tr><td class="held">M3: AI key to <code>security -i</code> on stdin</td><td>Changes credential storage; needs a test write to the real login keychain.</td></tr>
-<tr><td class="held">Bind the AI key to its address, refuse http</td><td>Changes how a credential is stored and sent.</td></tr>
+<tr><td class="done">Push the local commits</td><td>Approved 2026-12-08; pushed to <code>main</code>.</td></tr>
+<tr><td class="done">M3: AI key to <code>security -i</code> on stdin</td><td>Approved; a dummy key with quotes and backslashes stored, read back and deleted.</td></tr>
+<tr><td class="done">Bind the AI key to its address, refuse http</td><td>Approved; settings record <code>key_url</code>, http off this Mac is refused.</td></tr>
 <tr><td>Blocked</td><td>None.</td></tr>
 </tbody>
 </table>

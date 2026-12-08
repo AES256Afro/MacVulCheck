@@ -204,6 +204,8 @@ class OpenAIStyleClient:
         self.base, self.model, self.api_key, self.timeout = base, (model or '').strip(), api_key, timeout
         self.progress = None  # called with a short text while an answer streams in
         local = re.match(r'^https?://(127\.0\.0\.1|localhost|\[::1\])(:|/|$)', base)
+        if api_key and not local and not base.lower().startswith('https://'):
+            raise ModelError('An API key is sent only over https://, or to a server on this Mac.')
         # A system proxy must not catch requests meant for this Mac.
         self._open = urllib.request.build_opener(urllib.request.ProxyHandler({}) if local else
                                                  urllib.request.ProxyHandler(), netutil.SafeRedirect).open
@@ -448,12 +450,16 @@ KEYCHAIN_SERVICE = 'MacVulCheck'
 def protect_key(key, account='api-key'):
     """Store the key in the login keychain; the settings file keeps only a
     reference to it. Returns that reference."""
-    # The key passes on the command line for the moment security runs: its
-    # prompt mode reads from the terminal, which a window app does not have.
-    ok, _out, err = macutil.run(['security', 'add-generic-password', '-U', '-s', KEYCHAIN_SERVICE,
-                                 '-a', account, '-w', key], timeout=20)
+    # find-generic-password prints anything outside printable ASCII as hex, so
+    # such a key would come back changed; real API keys are plain ASCII.
+    if not key or not all(' ' <= c <= '~' for c in key):
+        raise OSError('An API key is plain letters, digits and punctuation; this one is not.')
+    # Sent on stdin through security's own command mode, so ps never shows the key.
+    command = 'add-generic-password -U -s %s -a %s -w %s\n' % tuple(
+        '"%s"' % v.replace('\\', '\\\\').replace('"', '\\"') for v in (KEYCHAIN_SERVICE, account, key))
+    ok, _out, err = macutil.run(['security', '-i'], timeout=20, input_bytes=command.encode('ascii'))
     if not ok:
-        raise OSError('The keychain did not store the key: %s' % (err.strip() or 'unknown error'))
+        raise OSError('The keychain did not store the key: %s' % (err.strip().splitlines() or ['unknown error'])[-1])
     return 'keychain:' + account
 
 

@@ -2168,6 +2168,68 @@ class AiMisc(unittest.TestCase):
         forget.assert_not_called()
         self.assertEqual(panel.settings['openai']['key'], 'keychain:openai')
 
+    def test_key_goes_to_security_on_stdin(self):
+        with mock.patch.object(ai.macutil, 'run', return_value=(True, '', '')) as run:
+            self.assertEqual(ai.protect_key('sk-1 "q"\\', account='openai'), 'keychain:openai')
+        args, kw = run.call_args
+        self.assertEqual(args[0], ['security', '-i'])
+        self.assertEqual(kw['input_bytes'], b'add-generic-password -U -s "MacVulCheck" -a "openai" '
+                                            b'-w "sk-1 \\"q\\"\\\\"\n')
+        for bad in ('two\nlines', 'k\xe9y', ''):
+            with self.assertRaises(OSError):
+                ai.protect_key(bad)
+
+    def test_key_needs_https_off_this_mac(self):
+        with self.assertRaises(ai.ModelError):
+            ai.OpenAIStyleClient('http://api.example.com', 'm', 'key')
+        for url in ('https://api.example.com', 'http://127.0.0.1:1234', 'http://localhost:8080/v1'):
+            ai.OpenAIStyleClient(url, 'm', 'key')
+        ai.OpenAIStyleClient('http://192.168.1.5:1234', 'm')
+
+    def test_saved_key_is_bound_to_its_address(self):
+        if gui_ai is None:
+            self.skipTest('no tkinter')
+
+        class Var:
+            def __init__(self, v):
+                self.v = v
+
+            def get(self):
+                return self.v
+
+            def set(self, v):
+                self.v = v
+
+        def panel_for(url, key, conf):
+            panel = gui_ai.AiPanel.__new__(gui_ai.AiPanel)
+            panel.shown, panel.keys, panel.saved_keys, panel.unreadable = 'openai', {}, {'openai': 'old'}, set()
+            panel.settings = {'openai': dict(conf, key='keychain:openai', remember=True)}
+            panel.url, panel.model, panel.key, panel.remember = Var(url), Var('m'), Var(key), Var(True)
+            panel.app = mock.Mock()
+            return panel
+        bound = {'url': 'https://a.example', 'key_url': 'https://a.example'}
+        # Address changed, field still holds the saved key: the key is dropped and forgotten.
+        panel = panel_for('https://b.example', 'old', bound)
+        with mock.patch.object(gui_ai.ai, 'forget_key') as forget, \
+                mock.patch.object(gui_ai.ai, 'protect_key') as protect:
+            panel._store_current()
+        forget.assert_called_once_with('openai')
+        protect.assert_not_called()
+        self.assertEqual((panel.key.get(), panel.settings['openai'].get('key')), ('', None))
+        self.assertNotIn('key_url', panel.settings['openai'])
+        # A key typed for the new address is saved and bound to it.
+        panel = panel_for('https://b.example', 'new', bound)
+        with mock.patch.object(gui_ai.ai, 'forget_key'), \
+                mock.patch.object(gui_ai.ai, 'protect_key', return_value='keychain:openai'):
+            panel._store_current()
+        self.assertEqual(panel.settings['openai']['key_url'], 'https://b.example')
+        # Settings from before the binding take the address they hold.
+        panel = panel_for('https://a.example', 'old', {'url': 'https://a.example'})
+        with mock.patch.object(gui_ai.ai, 'forget_key') as forget:
+            panel._store_current()
+        forget.assert_not_called()
+        self.assertEqual(panel.settings['openai']['key_url'], 'https://a.example')
+
     def test_models_go_to_the_provider_asked(self):
         if gui_ai is None:
             self.skipTest('no tkinter')

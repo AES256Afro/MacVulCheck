@@ -1,16 +1,16 @@
 # Audit Log
 
 Current stage: 5
-Current category / sweep: all stages closed; three questions held for the owner
+Current category / sweep: all stages closed; the three held questions were approved and done (see Approved after the audit)
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
 ## Stage checklist
 - [x] Stage 1: design and usability (quality of life retired after 9 sweeps; design, function and usability stopped at the 10-sweep limit)
-- [x] Stage 2: code, bug and security audit (code quality and security retired after sweep 4; bugs retired after sweep 21; plan M1, M2, M4 done, M3 HELD)
+- [x] Stage 2: code, bug and security audit (code quality and security retired after sweep 4; bugs retired after sweep 21; plan M1 to M4 done; M3 after approval)
 - [x] Stage 3: polish sweeps (quality of life, optimization and new features retired; readability, usability and visual stopped at the 10-sweep cap)
 - [x] Stage 4: midpoint review (what you might be missing, 2 items built, 2 planned; audit-mural-midpoint.html)
-- [x] Stage 5: re-audit (bugs, code quality and security stopped at the 10-sweep cap; M5 and M6 done, M3 HELD)
+- [x] Stage 5: re-audit (bugs, code quality and security stopped at the 10-sweep cap; M5 and M6 done)
 - [x] Stage 6: close the gaps (seven gaps, each with what, why and fix)
 - [x] Stage 7: final mural (audit-mural-final.html: Done, Changed, Planned, Suggested, Held/Blocked, Stats)
 
@@ -776,7 +776,7 @@ Code quality #10 (on e9b2d9f; independent review on a `git archive` copy; demo o
 - `ai.py`: the `?sig=` rule joined the URL query rule.
 - `user_link`'s docstring, its error message and the README sudo line now say a file with a second hard link is refused too.
 - `unused_stamp` creates the JSON with mode 0o666 before the umask, like the other report files; `write_json` spells its folder like `new_file`.
-- Tests: each command list has the comment for what it holds; the temp-folder, nohup and interpreter rules are checked by their reason text; the redaction test has one removal list and one keep list; the report name reservation has its own test, `test_report_name_is_reserved`. 162 tests.
+- Tests: each command list has the comment for what it holds; the temp-folder, nohup and interpreter rules are checked by their reason text; the redaction test has one removal list and one keep list; the report name reservation has its own test, `test_report_name_is_reserved`. 162 tests (165 after the approved changes).
 - This log: the security #9 row says what was left as is.
 
 Security #10 (on e9b2d9f; independent review on a `git archive` copy; each changed test fails on the old code; demo outputs and a real snapshot's offline result byte-identical; a full offline check of this Mac gives the same 712 CVE findings, 5 malware leads and 24 autostart entries). Security reaches its cap of 10 sweeps here, so Stage 5 closes with all three categories at the cap.
@@ -814,7 +814,7 @@ M2. Helper receipts do not shadow the app
 M3. API key off the command line
 - Goal: the AI key never appears in `ps` while it is stored.
 - Tasks: pass it to `security -i` on stdin; test against the real login keychain with a dummy item.
-- Done when: a stored and read-back dummy key works. Status: HELD (changes how a credential is stored; see Held for approval).
+- Done when: a stored and read-back dummy key works. Status: done after the owner's approval (see Approved after the audit).
 
 M4. Docs match the code
 - Goal: README file list, test count and window notes describe what ships.
@@ -859,9 +859,12 @@ Each gap: what it is, why it matters, and the fix with how it was checked.
    - Fix: readability finished at its 10-sweep cap afterwards (Stage 3 details); the final mural gives the true order, and the midpoint mural is kept as written as a dated record.
 
 ## Held for approval
-- Keychain: `ai.protect_key` puts the AI API key on the `security` command line (visible in `ps` while it runs). The fix is to pass it on stdin with `security -i`. It changes how a credential is stored and has to be tested against the real login keychain. Approve the change and a test write of a dummy item?
-- AI key and address: the settings file keeps the API address and the keychain reference separately, so anyone able to edit that file can make the next Explain send the saved key to another address, and a hosted API may be entered as `http://`, sending the key unencrypted. The fix is to store the address the key was saved for and drop the key when it differs, keep the keychain account equal to the provider, and refuse `http://` for anything but this Mac. It changes how a credential is stored and sent. Approve?
-- Push: 84 local commits on `main` (all of this audit, through the Stage 7 commit) are not pushed to the public GitHub repo. Push them?
+All three were approved by the owner on 2026-12-08 and are done below.
+
+## Approved after the audit
+1. Keychain (M3). `ai.protect_key` now runs `security -i` and sends the `add-generic-password` command on stdin, so the key never appears in a process's arguments. Service, account and key go in double quotes with `\` and `"` escaped. A key with anything outside printable ASCII (a newline, which would end the command, or an accented letter, which `find-generic-password -w` prints back as hex) is refused with a message. Checked against the real login keychain under a dummy service name: three keys with spaces, quotes and backslashes stored and read back equal, the three bad ones refused, and the dummy item deleted afterwards. Test `test_key_goes_to_security_on_stdin` checks the arguments and the exact stdin bytes.
+2. AI key and address. The settings file now records `key_url`, the address a key was saved for. When the address in the window no longer matches and the key field still holds the saved key, that key is dropped from the field and the keychain, and the status bar asks for the key for the new address; a key typed after the change is saved for the new address. A settings file edited so that the two differ never loads the key. Settings saved before this change take the address they hold. `OpenAIStyleClient` refuses a key over `http://` to anything but 127.0.0.1, localhost or [::1]; redirects from https to http were already refused. Tests `test_saved_key_is_bound_to_its_address`, `test_key_needs_https_off_this_mac`.
+3. Push. The audit commits and these were pushed to `main` on GitHub.
 
 ## Blocked (with reason)
 None. Every item was fixed, left as is with a reason in its sweep notes, or held above.

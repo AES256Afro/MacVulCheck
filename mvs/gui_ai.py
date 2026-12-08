@@ -128,17 +128,29 @@ class AiPanel:
         if not p:
             return
         conf = self.settings.setdefault(p, {})
-        conf['url'] = self.url.get().strip()
+        url = conf['url'] = self.url.get().strip()
         conf['model'] = self.model.get().strip()
         conf['remember'] = bool(self.remember.get())
         key = self.key.get().strip()
+        if conf.get('key') and conf.get('key_url', url) != url:
+            # A saved key goes only to the address it was saved for; a key typed
+            # since then is the person's choice for the new address.
+            self.unreadable.discard(p)
+            if key == self.saved_keys.pop(p, None):
+                key = ''
+                self.key.set('')
+                self.app.status.set('The address changed, so the saved key was dropped. Paste the key '
+                                    'for the new address.')
         self.keys[p] = key
         keep = bool(key and self.remember.get() and p != 'local')
         had = conf.pop('key', None)
+        conf.pop('key_url', None)
+        if keep:
+            conf['key_url'] = url
         if had and not key and p in self.unreadable and self.remember.get():
             # The keychain refused this time (locked, prompt denied): the empty
             # field is not a request to forget the key.
-            conf['key'] = had
+            conf['key'], conf['key_url'] = had, url
             return
         if had and not keep:
             ai.forget_key(p)
@@ -149,6 +161,7 @@ class AiPanel:
                 conf['key'] = ai.protect_key(key, account=p)
                 self.saved_keys[p] = key
             except OSError as e:
+                conf.pop('key_url', None)
                 # Not remembered; say so rather than let the next start come up without a key.
                 self.app.status.set('%s The key is used for now but not remembered.' % e)
 
@@ -161,7 +174,7 @@ class AiPanel:
         self.url.set(conf.get('url') or DEFAULT_URLS[p])
         self.model.set(conf.get('model') or (ai.DEFAULT_CLAUDE_MODEL if p == 'anthropic' else ''))
         key = self.keys.get(p, '')
-        if not key and conf.get('key'):
+        if not key and conf.get('key') and conf.get('key_url', conf.get('url')) == conf.get('url'):
             try:
                 key = ai.unprotect_key(conf['key'])
                 self.saved_keys[p] = key
