@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 2
-Current category / sweep: bugs #8
+Current category / sweep: bugs #9
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -71,6 +71,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 2 | bugs | 5 | 1 | 1 | 0 | no |
 | 2 | bugs | 6 | 6 | 6 | 0 | no |
 | 2 | bugs | 7 | 7 | 7 | 0 | no |
+| 2 | bugs | 8 | 6 | 6 | 0 | no |
 
 ### Stage 1 details
 
@@ -275,6 +276,14 @@ Bugs #7 (independent review of fix_matrix, report, hardening, cve_fetcher, malwa
 - Helper packages (Wireshark ChmodBPF, Docker vmnetd) added a second row with a stale version next to the app. `inventory.pick_receipts` drops a receipt when the app is installed. Test `test_helper_receipt_gives_way_to_the_app`. (Stage 2 M2.)
 - Also: `tests/test_window.py` (Stage 2 M1) and README test count and file list (M4).
 
+Bugs #8 (independent review of versioncmp, macutil, netutil, actions, ai, gui, gui_ai; each finding reproduced first)
+- A connection that closed mid-body raised `http.client.IncompleteRead` (or `EOFError` for cut gzip), which is not an `OSError`. The VirusTotal lookup does not expect it, so the whole check ended as "The check failed" with no report. netutil now raises `OSError` for both. Test `test_dropped_connection_is_an_oserror`.
+- `extract_json` sliced from the first `{` to the last `}`, so a model note with braces after the JSON gave "broken JSON". It now decodes the first object that parses. Added to `test_extract_json`.
+- A reasoning model cut off inside `<think>` had its half-made reasoning read as the answer. Text after an unclosed `<think>` is now dropped, so the existing "may have run out of room" message shows. Added to `test_extract_json`.
+- The window's database line opened `file:PATH?mode=ro` without escaping, so a `#` or `?` in the folder name made SQLite open a shorter path, leave an empty file there and report "Not downloaded yet". Now escaped with `pathname2url`. Test `test_database_status_with_a_hash_in_the_path`.
+- `2.0.0-beta` sorted above `2.0-beta`: padding zeros were ignored only at the end. They are now skipped before a suffix too.
+- A run of over 4300 digits in a version (damaged Info.plist) raised `ValueError` from `int()`. Numbers now compare as (length, digits). Both in `test_compare`.
+
 ## Plan and milestones
 
 ### Stage 2 plan
@@ -295,7 +304,7 @@ M3. API key off the command line
 
 M4. Docs match the code
 - Goal: README file list, test count and window notes describe what ships.
-- Tasks: test count 97, `tests/test_window.py` listed, window behaviour section checked against gui.py.
+- Tasks: test count 99, `tests/test_window.py` listed, window behaviour section checked against gui.py.
 - Done when: the README numbers match `unittest` output. Status: done (bugs sweep 7).
 
 ## Close the Gaps

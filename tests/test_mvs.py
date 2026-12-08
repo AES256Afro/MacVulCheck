@@ -19,8 +19,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from mvs import (actions, ai, cve_fetcher, fix_matrix, hardening, malware_scan, matcher, plural,  # noqa: E402
-                 report, virus_scan)
+from mvs import (actions, ai, cve_fetcher, fix_matrix, hardening, malware_scan, matcher, netutil,  # noqa: E402
+                 plural, report, virus_scan)
 from mvs.cve_fetcher import CveStore, FeedSync, MemoryStore, trim_cve  # noqa: E402
 from mvs.inventory import DEMO_INVENTORY, describe_os, parse_brew, parse_install_history, pick_receipts  # noqa: E402
 from mvs.matcher import Matcher, affected_status, parse_range  # noqa: E402
@@ -65,6 +65,41 @@ def match(cves, inventory):
     return Matcher(MemoryStore(cves)).run(inventory)
 
 
+class Network(unittest.TestCase):
+    def test_dropped_connection_is_an_oserror(self):
+        srv = socket.socket()
+        srv.bind(('127.0.0.1', 0))
+        srv.listen(1)
+        self.addCleanup(srv.close)
+
+        def serve():
+            conn, _ = srv.accept()
+            conn.recv(4096)
+            conn.sendall(b'HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nshort!')
+            conn.close()
+        threading.Thread(target=serve, daemon=True).start()
+        with self.assertRaises(OSError):
+            netutil.http_get_bytes('http://127.0.0.1:%d/' % srv.getsockname()[1], timeout=5)
+
+    def test_database_status_with_a_hash_in_the_path(self):
+        import sqlite3
+        try:
+            from mvs import gui
+        except ImportError:
+            self.skipTest('no tkinter')
+        d = os.path.join(tempfile.mkdtemp(dir=os.environ.get('TMPDIR')), 'a#b')
+        os.makedirs(d)
+        self.addCleanup(__import__('shutil').rmtree, os.path.dirname(d))
+        db = sqlite3.connect(os.path.join(d, 'cvedb.sqlite'))
+        db.executescript("CREATE TABLE cves(id); INSERT INTO cves VALUES ('CVE-1');"
+                         "CREATE TABLE sources(checked_at); INSERT INTO sources VALUES (1796680000);")
+        db.commit()
+        db.close()
+        with mock.patch.object(gui, 'DATA', d):
+            self.assertEqual(gui.database_status()[0], 1)
+        self.assertEqual(os.listdir(os.path.dirname(d)), ['a#b'])  # no stray file named "a"
+
+
 class Versions(unittest.TestCase):
     def test_compare(self):
         self.assertEqual(compare_versions('1.0', '1.0.0'), 0)
@@ -72,6 +107,10 @@ class Versions(unittest.TestCase):
         self.assertGreater(compare_versions('1.1.1w', '1.1.1'), 0)
         self.assertLess(compare_versions('9.9', '10.0'), 0)
         self.assertLess(compare_versions('10.0.26200.9000', '10.0.26200.9711'), 0)
+        self.assertEqual(compare_versions('2.0.0-beta', '2.0-beta'), 0)
+        self.assertEqual(compare_versions('1.1a', '1.1.0a'), 0)
+        self.assertTrue(version_in_range('2.0.0-beta', end_incl='2.0-beta'))
+        self.assertGreater(compare_versions('1' * 5000, '9' * 4999), 0)  # no int() limit
 
     def test_range(self):
         self.assertTrue(version_in_range('2.5', start_incl='2.0', end_excl='3.0'))
@@ -1147,6 +1186,12 @@ class AiMapping(unittest.TestCase):
         for bad in ('no idea', '{"a": }'):
             with self.assertRaises(ai.ModelError):
                 ai.extract_json(bad)
+        self.assertEqual(ai.extract_json('```json\n{"names": ["a:b"]}\n```\nNote: {a:b} is exact.'),
+                         {'names': ['a:b']})
+        self.assertEqual(ai.extract_json('{"a": 1} or {"b": 2}'), {'a': 1})
+        # Cut off mid-reasoning: there is no answer, only half-made guesses.
+        with self.assertRaises(ai.ModelError):
+            ai.extract_json('<think>maybe {"names": ["apple:safari"]} but let me check')
 
     def test_approved_mapping_reaches_the_matcher(self):
         with tempfile.TemporaryDirectory() as d:

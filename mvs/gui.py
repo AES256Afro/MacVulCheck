@@ -14,6 +14,7 @@ import subprocess
 import threading
 import time
 import traceback
+import urllib.request
 from datetime import datetime
 
 import tkinter as tk
@@ -51,7 +52,8 @@ def database_status():
     if not os.path.isfile(path):
         return 0, ''
     try:
-        db = sqlite3.connect('file:%s?mode=ro' % path.replace('\\', '/'), uri=True)
+        # Unescaped, a '#' or '?' in the folder name cuts the path short.
+        db = sqlite3.connect('file:%s?mode=ro' % urllib.request.pathname2url(path), uri=True)
         try:
             count = db.execute('SELECT COUNT(*) FROM cves').fetchone()[0]
             last = db.execute('SELECT MAX(checked_at) FROM sources').fetchone()[0]

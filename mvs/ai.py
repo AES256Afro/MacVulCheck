@@ -58,6 +58,9 @@ def _strip_thinking(text):
     text = re.sub(r'<think>.*?</think>', '', text or '', flags=re.S)
     if '</think>' in text:
         text = text.split('</think>', 1)[1]
+    if '<think>' in text:
+        # The model ran out of room while still reasoning: there is no answer.
+        text = text.split('<think>', 1)[0]
     return text.strip()
 
 
@@ -65,13 +68,18 @@ def extract_json(text):
     """The first JSON object in a model's answer (fenced or bare)."""
     text = _strip_thinking(text)
     start = text.find('{')
-    end = text.rfind('}')
-    if start < 0 or end <= start:
+    if start < 0:
         raise ModelError('The model did not answer with JSON. Try again or pick another model.')
-    try:
-        return json.loads(text[start:end + 1])
-    except ValueError:
-        raise ModelError('The model answered with broken JSON. Try again or pick another model.') from None
+    decoder = json.JSONDecoder()
+    while start >= 0:
+        try:
+            value, _end = decoder.raw_decode(text, start)
+        except ValueError:
+            value = None
+        if isinstance(value, dict):
+            return value
+        start = text.find('{', start + 1)
+    raise ModelError('The model answered with broken JSON. Try again or pick another model.')
 
 
 def _computer_name():

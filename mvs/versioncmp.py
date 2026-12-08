@@ -35,6 +35,7 @@ _PRE_LETTERS = {'a': 1, 'b': 2, 'c': 4}
 # Token kinds. Their order is the sort order at one position:
 # a pre-release tag sorts below text, text below a number.
 _PRE, _TEXT, _NUM = 0, 1, 2
+_ZERO = (_NUM, (1, '0'))
 
 
 def _tokens(version):
@@ -47,7 +48,10 @@ def _tokens(version):
         between_digits = (0 < i < len(raw) - 1
                           and raw[i - 1].isdigit() and raw[i + 1].isdigit())
         if t.isdigit():
-            out.append((_NUM, int(t)))
+            # (length, digits) orders like the number without int(), which
+            # refuses runs over 4300 digits from a damaged Info.plist.
+            t = t.lstrip('0') or '0'
+            out.append((_NUM, (len(t), t)))
         elif t in ('update', 'u') and between_digits:
             continue  # Java style: 1.8.0 update 291 == 1.8.0_291
         elif t in _PRE_WORDS:
@@ -67,15 +71,27 @@ def compare_versions(a, b):
     (1.0rc1 < 1.0) and a trailing letter after it (1.1.1k > 1.1.1).
     """
     ta, tb = _tokens(a), _tokens(b)
-    for x, y in zip(ta, tb):
+    i = j = 0
+    while i < len(ta) and j < len(tb):
+        x, y = ta[i], tb[j]
         if x != y:
+            # A padding zero before a suffix: 2.0.0-beta == 2.0-beta.
+            if x == _ZERO and y[0] != _NUM:
+                i += 1
+                continue
+            if y == _ZERO and x[0] != _NUM:
+                j += 1
+                continue
             return -1 if x < y else 1
-    if len(ta) >= len(tb):
-        rest, sign = ta[len(tb):], 1
+        i += 1
+        j += 1
+    if i < len(ta):
+        rest, sign = ta[i:], 1
     else:
-        rest, sign = tb[len(ta):], -1
-    for kind, value in rest:
-        if kind == _NUM and value == 0:
+        rest, sign = tb[j:], -1
+    for tok in rest:
+        kind = tok[0]
+        if tok == _ZERO:
             continue
         return -sign if kind == _PRE else sign
     return 0

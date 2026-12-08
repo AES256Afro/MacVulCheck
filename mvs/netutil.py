@@ -1,5 +1,6 @@
 """Minimal HTTP client (stdlib only)."""
 import gzip
+import http.client
 import json
 import os
 import ssl
@@ -51,14 +52,23 @@ def _open(url, params, headers, timeout):
         raise HttpError(e.code, e.headers.get('message') or e.reason or '') from e
 
 
+# A dropped connection mid-body raises these rather than OSError, and every
+# caller handles network trouble as OSError.
+_CUT_SHORT = (http.client.HTTPException, EOFError)
+
+
 def http_get_bytes(url, params=None, headers=None, timeout=60):
     h = {'Accept-Encoding': 'gzip'}
     if headers:
         h.update(headers)
     with _open(url, params, h, timeout) as r:
-        body = r.read()
-        if (r.headers.get('Content-Encoding') or '').lower() == 'gzip':
-            body = gzip.decompress(body)
+        try:
+            body = r.read()
+            if (r.headers.get('Content-Encoding') or '').lower() == 'gzip':
+                body = gzip.decompress(body)
+        except _CUT_SHORT as e:
+            raise OSError('the connection closed before the whole answer arrived (%s)'
+                          % e.__class__.__name__) from e
         return body
 
 
@@ -79,7 +89,10 @@ def http_download(url, dest, timeout=120, progress=None):
         total = int(r.headers.get('Content-Length') or 0)
         done = 0
         while True:
-            chunk = r.read(1 << 18)
+            try:
+                chunk = r.read(1 << 18)
+            except _CUT_SHORT as e:
+                raise OSError('the download stopped before the end (%s)' % e.__class__.__name__) from e
             if not chunk:
                 break
             f.write(chunk)
