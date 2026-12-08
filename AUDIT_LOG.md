@@ -86,6 +86,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 2 | bugs | 20 | 0 | 0 | 0 | yes |
 | 2 | bugs | 21 | 0 | 0 | 0 | yes (retired: 3 clean in a row) |
 | 3 | new features | 1 | 1 | 1 | 0 | no |
+| 3 | optimization | 1 | 1 | 1 | 0 | no |
 
 ### Stage 1 details
 
@@ -370,6 +371,9 @@ Stage 2 closed: code quality and security retired after sweep 4, bugs after swee
 
 New features #1
 - CVE records whose first sentence ties them to another operating system ("Google Chrome on Windows prior to ...", "Firefox for Android") matched Macs, because NVD gives such records a plain CPE with no platform. They are now left out and counted; the Coverage section says how many. Only a complete first sentence counts (descriptions are cut at 240 characters), and a sentence that also names macOS, Unix or "all platforms" keeps the record. On this Mac: 9 findings dropped, all correct (7 Firefox for Android, the Windows-only tarfile CVE under both Pythons); a random sample of 20 of the 5,343 records the rule excludes database-wide were all right. Test `test_records_for_another_os_are_left_out`. The demo goes from 565 to 561 findings.
+
+Optimization #1
+- Profiling the software check of this Mac's snapshot: `versioncmp._tokens` took 0.95 s of 2.3 s, re-splitting the same version strings about 320,000 times. It and `cve_fetcher.norm` are now cached (tokens returned as tuples so cached values cannot be changed). The check went from about 1.2 s to 0.57 s with the same 712 findings.
 
 ## Plan and milestones
 

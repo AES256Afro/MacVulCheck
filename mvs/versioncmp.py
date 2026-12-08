@@ -1,5 +1,6 @@
 """CPE 2.3 parsing and version comparison."""
 import re
+from functools import lru_cache
 
 CPE_FIELDS = ('part', 'vendor', 'product', 'version', 'update', 'edition',
               'language', 'sw_edition', 'target_sw', 'target_hw', 'other')
@@ -38,6 +39,9 @@ _PRE, _TEXT, _NUM = 0, 1, 2
 _ZERO = (_NUM, (1, '0'))
 
 
+# The same few thousand version strings are compared hundreds of thousands
+# of times in one check.
+@lru_cache(maxsize=65536)
 def _tokens(version):
     s = str(version or '').strip().lower()
     if s[:1] == 'v' and s[1:2].isdigit():
@@ -60,7 +64,7 @@ def _tokens(version):
             out.append((_PRE, _PRE_LETTERS[t]))  # 3.12.0a1, 1.0b2
         else:
             out.append((_TEXT, t))  # 1.1.1k (patch letter), 6000.0.58f2
-    return out
+    return tuple(out)
 
 
 def compare_versions(a, b):

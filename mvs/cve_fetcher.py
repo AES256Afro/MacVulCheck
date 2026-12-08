@@ -18,6 +18,7 @@ import sqlite3
 import time
 import zlib
 from datetime import datetime
+from functools import lru_cache
 
 from . import netutil
 from .versioncmp import parse_cpe
@@ -30,6 +31,7 @@ MIN_SYNC_INTERVAL = 6 * 3600
 _NORM = re.compile(r'[^a-z0-9]')
 
 
+@lru_cache(maxsize=65536)
 def norm(text):
     return _NORM.sub('', (text or '').lower())
 
