@@ -327,8 +327,8 @@ def _malware(malware):
     if not [f for f in malware['findings'] if f['severity'] != 'Info']:
         out.append('<div class="box"><p>No signs of malware in the places checked.</p></div>')
     if malware['findings']:
-        rows = ['<tr><td class="n">%s</td><td class="n">%s</td><td><b>%s</b><br>%s%s</td><td>%s</td></tr>' % (
-            _tag(f['severity']), e(f['category']), e(f['title']), e(f['detail']),
+        rows = ['<tr><td class="n">%s</td><td class="n">%s</td><td><b>%s</b>%s%s</td><td>%s</td></tr>' % (
+            _tag(f['severity']), e(f['category']), e(f['title']), '<br>' + e(f['detail']) if f.get('detail') else '',
             '<br><code>%s</code>' % e(f['path']) if f.get('path') else '', e(f.get('fix') or ''))
             for f in malware['findings']]
         out.append(_table(['Severity', 'Area', 'Finding', 'What to do'], rows))

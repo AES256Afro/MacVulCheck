@@ -454,8 +454,15 @@ class FeedSync:
         path = os.path.join(self.work_dir, 'nvdcve-2.0-%s.json.gz' % name)
         size_mb = int(meta.get('gzSize') or 0) / 1048576.0
         self.log('  feed %s: downloading %.1f MB' % (name, size_mb))
+        shown = [0]
+
+        def progress(done, total):
+            # A yearly feed is 10 to 40 MB; a line per quarter shows the first run is moving.
+            if total > 5 * 1048576 and done * 4 // total > shown[0]:
+                shown[0] = done * 4 // total
+                self.log('  feed %s: %d%%' % (name, 25 * shown[0]))
         try:
-            netutil.http_download(FEED_URL % name + '.json.gz', path, timeout=180)
+            netutil.http_download(FEED_URL % name + '.json.gz', path, timeout=180, progress=progress)
             counts = self.import_file(path, sha)
         finally:
             try:

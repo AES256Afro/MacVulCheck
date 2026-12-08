@@ -167,6 +167,38 @@ class Store(unittest.TestCase):
         self.store.commit()
         self.assertEqual((counts['records'], counts['new'], self.store.count()), (1, 1, 1))
 
+    def test_sync_downloads_each_feed_once(self):
+        path, sha = self._feed([RAW])
+        with open(path, 'rb') as f:
+            body = f.read()
+        fetched, lines = [], []
+
+        def fake_meta(url, timeout=60):
+            return 'lastModifiedDate:2099-01-01\nsize:1\ngzSize:%d\nsha256:%s\n' % (len(body), sha.upper())
+
+        def fake_download(url, dest, timeout=120, progress=None):
+            fetched.append(url.rsplit('-', 1)[-1])
+            with open(dest, 'wb') as f:
+                f.write(body)
+            if progress:  # pretend it is a large feed, to see the progress lines
+                for done in range(0, 41, 10):
+                    progress(done * 1048576, 40 * 1048576)
+            return dest
+
+        old = cve_fetcher.netutil.http_get_text, cve_fetcher.netutil.http_download
+        cve_fetcher.netutil.http_get_text, cve_fetcher.netutil.http_download = fake_meta, fake_download
+        try:
+            year = date.today().year
+            summary = FeedSync(self.store, self.dir.name, log=lines.append).sync(since_year=year)
+            self.assertEqual(fetched, ['%d.json.gz' % year, 'modified.json.gz'])
+            self.assertEqual(summary['new'], 1)
+            self.assertIn('  feed %d: 100%%' % year, lines)
+            again = FeedSync(self.store, self.dir.name).sync(since_year=year)
+            self.assertIn('skipped', again)  # inside the six-hour window nothing is fetched
+            self.assertEqual(len(fetched), 2)
+        finally:
+            cve_fetcher.netutil.http_get_text, cve_fetcher.netutil.http_download = old
+
 
 class VendorRanges(unittest.TestCase):
     def status(self, version, versions, default=''):

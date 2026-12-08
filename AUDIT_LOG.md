@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 1
-Current category / sweep: design #4
+Current category / sweep: design #5
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -29,6 +29,10 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 1 | quality of life | 3 | 0 | 0 | 0 | yes |
 | 1 | function | 3 | 2 | 2 | 0 | no |
 | 1 | usability | 3 | 2 | 2 | 0 | no |
+| 1 | design | 4 | 2 | 2 | 0 | no |
+| 1 | quality of life | 4 | 0 | 0 | 0 | yes |
+| 1 | function | 4 | 0 | 0 | 0 | yes |
+| 1 | usability | 4 | 1 | 1 | 0 | no |
 
 ### Stage 1 details
 
@@ -84,6 +88,17 @@ Function #3
 Usability #3
 - At the old minimum size (960x620) the Run check button and the sample-data button were below the window edge, and the tab names were cut. The buttons are packed from the bottom of the left column so they always show; the minimum size is 1060x760 (checked on screen).
 - The AI provider labels were too long for one row. Shortened to "Local (LM Studio, Ollama)", "OpenAI-style API", "Claude API"; the privacy line below names what each sends.
+
+Design #4 (full report rendered from synthetic virus, malware and settings results, sections captured with headless Chrome)
+- XProtect Remediator's last scan printed as `2026-12-07T03:00`. The "T" is now a space, as elsewhere in the report.
+- A malware finding with no detail left an empty line under its title. The line break is only written when there is a detail.
+
+Quality of life #4: clean.
+
+Function #4: clean (CLI error paths, Run fix with several commands, Explain while a model request is busy, ClamAV path checks all behave).
+
+Usability #4
+- The first run downloads about 250 MB and printed only "feed 2024: downloading 32.0 MB" per feed, then nothing until it finished; the window's status bar sat on that line. Feeds over 5 MB now log 25/50/75/100 %. Test `test_sync_downloads_each_feed_once` drives a whole sync against fake downloads (the sync path had no test) and checks the six-hour skip.
 
 ## Plan and milestones
 

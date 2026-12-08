@@ -116,7 +116,7 @@ def parse_remediator_log(lines):
             continue
         status = str(body.get('status_message') or '')
         plugin = os.path.basename(d.get('processImagePath') or '').replace('XProtectRemediator', '') or '?'
-        when = (d.get('timestamp') or '')[:16]
+        when = (d.get('timestamp') or '')[:16].replace('T', ' ')
         scans += 1
         plugins.add(plugin)
         last = max(last, when)
