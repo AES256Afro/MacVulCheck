@@ -526,7 +526,7 @@ def unused_stamp(out_dir, stamp):
         if not taken:
             try:
                 os.close(os.open(os.path.join(out_dir, 'report-%s.json' % name),
-                                 os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644))
+                                 os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666))
                 return name
             except FileExistsError:
                 pass
@@ -583,7 +583,7 @@ def write_json(path, result):
     # unused_stamp reserved this name by creating the file; replacing it would free the
     # name for another run until the new file appears, so write into the reserved one
     # when it is still the plain single-link file that was made.
-    macutil.refuse_user_links(os.path.dirname(path) or '.')
+    macutil.refuse_user_links(os.path.dirname(os.path.abspath(path)))
     try:
         fd = os.open(path, os.O_WRONLY | getattr(os, 'O_NOFOLLOW', 0) | os.O_NONBLOCK)
     except OSError:

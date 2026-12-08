@@ -41,10 +41,10 @@ def app_home():
 
 
 def user_link(path):
-    """The first part of path that is a link someone other than root made, or ''.
-    /var, /tmp and /etc are links too, but root's. A file with a second hard link
-    counts: a user can hard-link a file of root's, such as /etc/sudoers, into a
-    folder of their own."""
+    """The first part of path that is a symlink not owned by root, or a file with a
+    second hard link, or ''. /var, /tmp and /etc are symlinks too, but root's. The hard
+    link counts whoever owns it: a user can hard-link a file of root's, such as
+    /etc/sudoers, into a folder of their own."""
     current = ''
     for part in os.path.abspath(path).split('/')[1:]:
         current += '/' + part
@@ -66,7 +66,7 @@ def refuse_user_links(path):
     if is_root():
         link = user_link(path)
         if link:
-            raise OSError('%s is a link that another account can change; not writing through it as root'
+            raise OSError('%s is a link another account could have made; not writing through it as root'
                           % link)
 
 

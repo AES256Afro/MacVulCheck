@@ -2,7 +2,7 @@
 
 Checks one Mac for known vulnerabilities, malware detections, signs of malware and weak settings, and writes a report that says what to do about each. It is the macOS counterpart of [WinVulCheck](https://github.com/AES256Afro/WinVulCheck) and shares its CVE engine, report format and window layout.
 
-Python 3.8 or newer, standard library only. Nothing to install. (The optional Claude choice in the window's AI help tab needs `pip3 install anthropic` when run from source; the app includes it.) macOS 11 or newer.
+Python 3.8 or newer (tested on 3.9 to 3.15; 3.8 is checked for syntax and library calls only), standard library only. Nothing to install. (The optional Claude choice in the window's AI help tab needs `pip3 install anthropic` when run from source; the app includes it.) macOS 11 or newer.
 
 ## Screenshots
 
@@ -46,7 +46,7 @@ Other ways to run it:
 | `python3 macvulnscan.py --packages` | Also looks up the Python packages (python.org, Homebrew and `pip install --user` site-packages) and global npm packages on [osv.dev](https://osv.dev), which holds the PyPI and npm advisories NVD does not map to products. Sends each package's name and version there; off by default, and the window's "Python/Node packages (osv.dev)" box does the same. |
 | `python3 macvulnscan.py --schedule-plist job.plist` | Writes a launchd job that runs the check every Monday at 09:00 (with the same `--out`, `--data-dir`, `--skip` and `--packages`), and prints the two commands that turn it on and off. Nothing is installed until you run them. Each run compares itself with the last report, so the HTML report says what is new. |
 
-Everything works as a normal user; no sudo needed. Run with sudo, it refuses to write through a link in the data or reports path that root does not own. Give Terminal (or the app) Full Disk Access in System Settings > Privacy & Security if you want the malware scan to read every user folder.
+Everything works as a normal user; no sudo needed. Run with sudo, it refuses to write through a link in the data or reports path that root does not own, or into a file with a second hard link. Give Terminal (or the app) Full Disk Access in System Settings > Privacy & Security if you want the malware scan to read every user folder.
 
 Exit code: 0 nothing urgent, 2 something urgent (a critical or actively exploited CVE, an unresolved detection, or a critical or high malware lead), 1 the run failed or the options were wrong.
 
@@ -186,7 +186,7 @@ Apple patches the current macOS and the two releases before it. A Mac on an olde
 - Microsoft Office, Steam and a few others have no version ranges that can be compared. The report lists them as not comparable.
 - A macOS CVE with no fixed version on record counts as fixed once an update was installed after its publication date.
 - "All versions" records with no fixed version that are older than a year are left out; they nearly always lack data.
-- The malware scan is heuristic. It can miss hidden malware and it flags developer tools that are signed ad hoc or run from temp folders.
+- The malware scan is heuristic. It can miss hidden malware and it flags developer tools that are signed ad hoc or run from temp folders. Its command checks match patterns in the text of start-up files, cron jobs and running commands; a shell can spell the same command in more ways than any list of patterns covers.
 - Without Full Disk Access some folders are skipped, and the scan says which.
 
 ## Tests
@@ -195,7 +195,7 @@ Apple patches the current macOS and the two releases before it. A Mac on an olde
 python3 -m unittest discover -s tests
 ```
 
-161 tests, no network or particular Mac state needed. The model client tests talk to a fake server on 127.0.0.1. The window tests are skipped on a Python without tkinter, and the test that opens the window on the demo data is skipped where no window server is reachable (SSH, a sandbox).
+162 tests, no network or particular Mac state needed. The model client tests talk to a fake server on 127.0.0.1. The window tests are skipped on a Python without tkinter, and the test that opens the window on the demo data is skipped where no window server is reachable (SSH, a sandbox).
 
 ## Layout
 

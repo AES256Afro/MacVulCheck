@@ -125,7 +125,6 @@ _SECRETS = [re.compile(p) for p in (
     # aws_secret_access_key VALUE: only a key-like value, as CVE text says "the secret_key parameter".
     r'(?i)(\b[a-z0-9]{1,40}(?:_[a-z0-9]{1,40}){0,6}_(?:key|token|secret|password)[ \t]+)'
     r'(?=[^\s]{0,200}\d)[A-Za-z0-9/+=_-]{16,}',
-    r'(?i)([?&]sig=)[^&\s"\']+',
     # Any option named for a secret: --auth-token, --client-secret, --passphrase, --authtoken (ngrok).
     # The word must stand alone in the option name, so --passive and --keychain stay.
     # A bare --key or -key names a file or key ID (openssl -key server.key, gpg --recv-key),
@@ -136,10 +135,10 @@ _SECRETS = [re.compile(p) for p in (
     r'(?i)(\b(?:\w{0,40}_)?pass[ \t]*=[ \t]*)' + _VALUE,
     # STRIPE_KEY=, GITHUB_AUTH=, ?key= and ?jwt= in a URL, pw= in form data. Bare key= only in a URL.
     r'(?i)(\b\w{1,40}_(?:key|auth|jwt|pw|pin)["\']?[ \t]*=[ \t]*)' + _VALUE,
-    r'(?i)([?&](?:key|auth|jwt|token|access_token|api_?key|pw|password|secret)=)[^&\s"\']+',
+    r'(?i)([?&](?:key|auth|jwt|token|access_token|api_?key|pw|password|secret|sig)=)[^&\s"\']+',
     r'(?i)(\bpw[ \t]*=[ \t]*)' + _VALUE,
     # Authorization has its own rule above, which keeps the scheme word.
-    r'(?i)(-H[ \t]*["\']?(?!(?:proxy-)?authorization:)[\w-]{0,40}(?:auth|token|key|secret)[\w-]{0,40}:[ \t]*)[^"\'\n]+',
+    r'(?i)(-H[ \t]*["\']?(?!(?:proxy-)?authorization:)[\w-]{0,40}(?:auth|token|key|secret)[\w-]{0,40}:[ \t]*)[^\s"\'][^"\'\n]*',
     r'(\bngrok\b[^|;\n]{0,40}?\bauthtoken[ \t]+)\S+',
     r'(\bsecurity\s+add-\w+-password\b[^|;\n]{0,300}?\s-w[ \t]*)\S+',
     r'(\bmongo\w{0,20}\b[^|;\n]{0,200}?\s(?:-p|--password)[ \t=]+)\S+',

@@ -161,7 +161,8 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 5 | code quality | 8 | 12 | 12 | 0 | no |
 | 5 | code quality | 9 | 16 | 16 | 0 | no |
 | 5 | bugs | 10 | 6 | 6 | 0 | cap reached |
-| 5 | security | 9 | 9 | 8 | 0 | no |
+| 5 | security | 9 | 9 | 8 | 0 | no (one left as is: data folder makedirs before the link check) |
+| 5 | code quality | 10 | 19 | 19 | 0 | no, cap reached |
 
 ### Stage 1 details
 
@@ -752,7 +753,7 @@ Code quality #9 (on 39588cb; independent review on a `git archive` copy; demo ou
 
 Bugs #10, security #9 (on 39588cb; two independent reviews on `git archive` copies; root steps run with `is_root` patched, nothing under real sudo; each new test fails on the old code; demo outputs and a real snapshot's offline result byte-identical; a full offline check of this Mac gives the same 712 CVE findings, 5 malware leads and 24 autostart entries). Bugs reaches its cap of 10 sweeps here.
 - Regression from sweep 9: process arguments and launchd `ProgramArguments` are an argument list joined by spaces, not shell text, and a program picks its own argv[0]. A plist with `Program=/bin/bash` and `ProgramArguments=['#', '-c', 'curl ... | sh']` gave no finding, as did `/usr/bin/env #=1 /bin/sh -c ...`. `suspicious_command(..., shell=False)` treats `#` as an ordinary character; the process and launch item checks use it (bugs, security). Test `test_arguments_are_not_shell_text`.
-- A quoted string across lines hid the next command: in `echo "<newline># " ; curl ... | sh` the second line read as a comment, while the shell closes the quote and runs curl. Newlines inside quoted spans are joined before lines are split (security).
+- A quoted string across lines hid the next command: in `echo "<newline># " ; curl ... | sh` the second line read as a comment, while the shell closes the quote and runs curl. Newlines inside quoted spans are joined before lines are split (security); a backslash-newline inside double quotes followed in code quality #10.
 - `$(true)#; curl ... | sh` (`)` before `#` does not start a comment in the shell), `curl URL${u#|} | sh` (`${...}` is one word), `curl $'http://e/\'x' | sh` (ANSI-C quoting) and `|\` or `|&` at the end of a line followed by a blank or comment line all went unflagged (bugs, security).
 - Still missed: `| s\h`, `| "ba"sh`, `c""url`, `| ${IFS}sh` (words are matched again with quotes, backslashes and `${IFS}` removed), `| DEBUG=1 sh`, `| arch -arm64 bash`, `| caffeinate -i bash`, `| timeout 9 bash`, one or two filters between curl and the shell (`| gunzip | sh`, `| rev | xxd -r -p | sh`), `sh <<< "$(curl ...)"` and `curl -o /tmp/p ...; sh /tmp/p`. All are caught; `curl | gunzip | tar x`, `curl ifconfig.me | rev` and `curl -o /tmp/x.tgz ... && tar xf ...` stay clean, and the padded-input timing test still holds (security).
 - The nohup rule flagged `nohup ollama serve > /tmp/ollama.log 2>&1 &` as High because the log went to /tmp; the temp path must now be what nohup runs, perhaps through a shell or interpreter (bugs).
@@ -764,6 +765,18 @@ Bugs #10, security #9 (on 39588cb; two independent reviews on `git archive` copi
 - The Firefox channel files had no size limit (a 1 GB sparse file took 2 GB of memory); they are capped at 1 MB (security).
 - Left as is: `os.makedirs` for the data folder runs before the link check, so under sudo a planted link can at worst make an empty root-owned folder (security, low).
 - README: 161 tests.
+
+Code quality #10 (on e9b2d9f; independent review on a `git archive` copy; demo outputs and a real snapshot's offline result byte-identical; a full offline check of this Mac gives the same 712 CVE findings, 5 malware leads and 24 autostart entries). Code quality reaches its cap of 10 sweeps here.
+- `_TOKEN` was compiled without DOTALL, so a backslash-newline inside double quotes ended the quoted span: `echo "a\<newline># b" ; curl x | sh` was missed. Fixed with `(?s)`; in the test list.
+- `_join_quoted` had a branch for "no token matches", which cannot happen (the word run matches newlines), and its own copy of the comment-start rule; both use `_starts_comment` now. A one-element tuple test became `tok[0] in '\'"$'`; the `${IFS}` test in `_plain_words` checks the first character.
+- The separate `tee` rule only took `| tee`; tee is one of the `_MIDDLE` filters now, so `| /usr/bin/tee f | sh`, `|& tee f | sh` and `| tee f | gunzip | sh` are caught, while `| tee /tmp/sh.log` and `| sudo -u root tee /etc/x` stay clean.
+- `timeout` took only options without values, so `| timeout -s KILL 9 bash` was missed; it takes options the way the other wrappers do. The `_PIPE_TO` comment is reflowed and its example is the real one.
+- Comments: the `s\h` example (it read `s\\h`, which the shell does not run as sh), why a CRLF file's `\r` is dropped, and the redaction note on adjacent repeats (the header rule's value now starts with a non-space).
+- `ai.py`: the `?sig=` rule joined the URL query rule.
+- `user_link`'s docstring, its error message and the README sudo line now say a file with a second hard link is refused too.
+- `unused_stamp` creates the JSON with mode 0o666 before the umask, like the other report files; `write_json` spells its folder like `new_file`.
+- Tests: each command list has the comment for what it holds; the temp-folder, nohup and interpreter rules are checked by their reason text; the redaction test has one removal list and one keep list; the report name reservation has its own test, `test_report_name_is_reserved`. 162 tests.
+- This log: the security #9 row says what was left as is.
 
 ## Stage 4: midpoint review
 
@@ -810,6 +823,30 @@ M6. Scheduled checks
 - Done when: the file passes `plutil -lint`, its command starts from another folder, and `test_schedule_plist` passes. Status: done. Loading it into launchd was not tried here: that changes this Mac's login items, which is the user's call.
 
 ## Close the Gaps
+
+Each gap: what it is, why it matters, and the fix with how it was checked.
+
+1. CI has never run.
+   - Why: the workflow (`.github/workflows/tests.yml`, Stage 4) only starts on GitHub, and the push is held, so no run exists to show the suite passes on a clean macOS runner.
+   - Fix: ran the workflow's own steps here on both of its Python versions: `pyflakes macvulnscan.py mvs tests scripts` clean, `python -m unittest discover -s tests -v` passes on 3.9.6 (the Mac's own) and 3.14. The suite also passes on 3.11, 3.13 and 3.15 (no tkinter there, so 12 window tests skip). The first GitHub run happens with the held push.
+2. Python 3.8 is promised but not tested.
+   - Why: the README says 3.8 or newer; 3.8 is not installed here and GitHub's arm64 macOS runners have no 3.8 build, so the claim rests on no run at all.
+   - Fix: every Python file parses with the 3.8 grammar (`ast.parse(..., feature_version=(3, 8))`), and a search for standard library calls added after 3.8 (`removeprefix`, `functools.cache`, `zoneinfo`, built-in generics, `X | None`, `zip(strict=)` and others) finds none. The README now says the tested range is 3.9 to 3.15 and that 3.8 is checked for syntax and library calls only. Installing 3.8 to run the suite would mean downloading and running an installer, so it was not done.
+3. The release app was not rebuilt after the audit's changes.
+   - Why: the app bundles its own copy of `mvs`; a module added during the audit (`netutil`, `packages`) and left out of the bundle would break only the app.
+   - Fix: rebuilt with the project's PyInstaller spec from `build/venv` into the scratchpad (not `dist/`). All 16 `mvs` modules are in the bundle and the app stayed up for 8 seconds with no error in its log. Not signed or notarised; that is the release workflow's job.
+4. The scheduled job (M6) was never run by launchd.
+   - Why: launchd starts the job from `/` with a minimal environment, which a run from Terminal does not test.
+   - Fix: the written plist passes `plutil -lint`, and its exact command run from `/` with `env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin HOME=...` and `--no-network` gives the same 712 CVE findings and 5 malware leads as a normal run. Loading it into launchd was not done: that adds a login item, which is the owner's choice (the README gives the two commands).
+5. Malware command checks can never be complete.
+   - Why: security sweeps 5 to 9 each found more ways to spell download-and-run (quotes inside words, wrappers, filters between curl and the shell, here-strings). A reader of the report could take "no command findings" as proof of a clean Mac.
+   - Fix: each form found was added with a test and a timing check, and the README's Limits section now says the command checks match patterns and a shell can spell a command in more ways than they cover.
+6. Secret redaction was checked on made-up lines only.
+   - Why: Explain sends finding text to an AI service; too narrow a rule leaks a credential, too wide a rule removes CVE text the model needs.
+   - Fix: every rule has a test both ways, and the new rules were run over a sample of the real CVE descriptions in the local database and compared with the rules before security sweep 9 (see the count below).
+7. The midpoint mural called Stage 3 done before its readability sweeps had finished.
+   - Why: the mural is the record a reader checks first.
+   - Fix: readability finished at its 10-sweep cap afterwards (Stage 3 details); the final mural gives the true order, and the midpoint mural is kept as written as a dated record.
 
 ## Held for approval
 - Keychain: `ai.protect_key` puts the AI API key on the `security` command line (visible in `ps` while it runs). The fix is to pass it on stdin with `security -i`. It changes how a credential is stored and has to be tested against the real login keychain. Approve the change and a test write of a dummy item?
