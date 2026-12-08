@@ -355,8 +355,7 @@ USER_PRODUCTS_FILE = 'user_products.json'
 def load_user_products(path):
     """Entries the person approved in the window (data/user_products.json)."""
     try:
-        with open(path, 'r', encoding='utf-8') as f:
-            return list(json.load(f).get('products') or [])
+        return list(macutil.load_json(path).get('products') or [])
     except (OSError, ValueError, AttributeError):
         return []
 

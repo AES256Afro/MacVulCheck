@@ -48,6 +48,17 @@ def new_file(path, binary=False, perms=0o666, **kwargs):
     return os.fdopen(fd, 'wb' if binary else 'w', **kwargs)
 
 
+def load_json(path, max_size=64 << 20):
+    """json.load of a regular file at most max_size bytes. JSON nested too deep to
+    parse is a ValueError like any other bad file, not a RecursionError that ends
+    the run; the reports, settings and npm folders read this way are the user's."""
+    with open_regular(path, binary=False, max_size=max_size, encoding='utf-8') as f:
+        try:
+            return json.load(f)
+        except (RecursionError, MemoryError) as e:
+            raise ValueError('%s is nested too deeply to read' % path) from e
+
+
 def open_regular(path, binary=True, max_size=None, **kwargs):
     """open(path) for reading that refuses anything but a regular file. Opening a
     named pipe planted where the scan looks (any user can make one in /tmp or
@@ -155,29 +166,33 @@ def run_json(args, timeout=120):
 
 # RecursionError: a binary plist nested thousands of levels deep, which any app or
 # launch agent file can be.
-PLIST_ERRORS = (OSError, plistlib.InvalidFileException, xml.parsers.expat.ExpatError, ValueError, TypeError,
+_PLIST_ERRORS = (OSError, plistlib.InvalidFileException, xml.parsers.expat.ExpatError, ValueError, TypeError,
                 AttributeError, OverflowError, RecursionError, MemoryError)
 # Real Info.plist and launchd files are KB.
-PLIST_MAX = 16 << 20
+_PLIST_MAX = 16 << 20
 
 
-def _load_plist(path, kind):
+def load_plist(path, kind=dict):
+    """A property list file (XML or binary) whose top level is a kind, or None when
+    it is unreadable or of another type."""
     try:
-        with open_regular(path, max_size=PLIST_MAX) as f:
+        with open_regular(path, max_size=_PLIST_MAX) as f:
             data = plistlib.load(f)
-        return data if isinstance(data, kind) else kind()
-    except PLIST_ERRORS:
-        return kind()
+    except _PLIST_ERRORS:
+        return None
+    return data if isinstance(data, kind) else None
 
 
 def read_plist(path):
-    """A property list file (XML or binary) as a dict, or {} when unreadable."""
-    return _load_plist(path, dict)
+    """A property list file as a dict, or {} when unreadable."""
+    plist = load_plist(path)
+    return {} if plist is None else plist
 
 
 def read_plist_list(path):
     """A property list file whose top level is an array, or []."""
-    return _load_plist(path, list)
+    plist = load_plist(path, list)
+    return [] if plist is None else plist
 
 
 def pref(domain, key, default=None):

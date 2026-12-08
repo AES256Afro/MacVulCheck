@@ -7,8 +7,7 @@ import re
 import stat
 from html import escape as e
 
-from . import fix_matrix, hardening, malware_scan, plural, virus_scan
-from .macutil import new_file
+from . import fix_matrix, hardening, macutil, malware_scan, plural, virus_scan
 
 SEVERITIES = ('Critical', 'High', 'Medium', 'Low', 'Unknown')
 
@@ -248,7 +247,7 @@ def _vulnerabilities(vuln, meta):
     out.append('<p class="dim">Compared against %s CVE records from the NVD%s. One update usually '
                'closes many CVEs, so start here; the matrix below lists every CVE.</p>'
                % ('{:,}'.format(db.get('records') or 0),
-                  ', last synchronised ' + db['last_sync'] if db.get('last_sync') else ''))
+                  ', last synchronised ' + e(str(db['last_sync'])) if db.get('last_sync') else ''))
     plan = [p for p in vuln['plan'] if p['confidence'] != 'name']
     if plan:
         for title, entries in fix_matrix.plan_groups(plan):
@@ -549,8 +548,7 @@ def compare_with_previous(out_dir, result):
     meta = result['meta']
     for path in report_files(out_dir):
         try:
-            with open(path, encoding='utf-8') as f:
-                old = json.load(f)
+            old = macutil.load_json(path)
         except (OSError, ValueError):
             continue
         old_meta = old.get('meta') if isinstance(old, dict) else None
@@ -577,7 +575,7 @@ def since_last_text(change):
 
 
 def write_html(path, result):
-    with new_file(path, encoding='utf-8') as f:
+    with macutil.new_file(path, encoding='utf-8') as f:
         f.write(render_html(result))
 
 
@@ -597,7 +595,7 @@ def write_json(path, result):
             os.close(fd)
             fd = None
     if fd is None:
-        f = new_file(path, encoding='utf-8')
+        f = macutil.new_file(path, encoding='utf-8')
     with f:
         json.dump(result, f, indent=1, sort_keys=False, default=str)
 
@@ -612,7 +610,7 @@ def _csv_cell(value):
 
 def write_csv(path, result):
     vuln = result.get('vulnerabilities') or {}
-    with new_file(path, encoding='utf-8-sig', newline='') as f:
+    with macutil.new_file(path, encoding='utf-8-sig', newline='') as f:
         w = csv.DictWriter(f, fieldnames=CSV_FIELDS, extrasaction='ignore')
         w.writeheader()
         for row in (vuln.get('findings') or []) + (vuln.get('name_matches') or []):

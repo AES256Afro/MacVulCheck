@@ -69,8 +69,7 @@ WINDOW_SETTINGS = 'window_settings.json'
 def load_choices(data_dir):
     """The options picked last time (parts, scan, download), or {}."""
     try:
-        with open(os.path.join(data_dir, WINDOW_SETTINGS), 'r', encoding='utf-8') as f:
-            data = json.load(f)
+        data = macutil.load_json(os.path.join(data_dir, WINDOW_SETTINGS))
     except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
@@ -90,8 +89,7 @@ def latest_report():
     """The newest JSON report in the reports folder, or None."""
     for path in report.report_files(REPORTS):
         try:
-            with open(path, 'r', encoding='utf-8') as f:
-                data = json.load(f)
+            data = macutil.load_json(path)
         except (OSError, ValueError):
             continue
         if isinstance(data, dict) and isinstance(data.get('meta'), dict):

@@ -101,9 +101,13 @@ def _cut_short_as_oserror(call, *args, **kwargs):
 def _body(r, url):
     """The whole answer, unpacked, at most MAX_BODY bytes."""
     host = urllib.parse.urlsplit(url).hostname
+
+    def too_big():
+        return OSError('the answer from %s is larger than %d MB' % (host, MAX_BODY >> 20))
+
     body = _cut_short_as_oserror(r.read, MAX_BODY + 1)
     if len(body) > MAX_BODY:
-        raise OSError('the answer from %s is larger than %d MB' % (host, MAX_BODY >> 20))
+        raise too_big()
     length = r.headers.get('Content-Length') or ''
     # read(n) returns what came when the connection closes early; read() would raise.
     if length.isdigit() and len(body) < int(length):
@@ -115,7 +119,7 @@ def _body(r, url):
         except zlib.error as e:
             raise OSError('the answer from %s is damaged (%s)' % (host, e)) from e
         if len(body) > MAX_BODY:
-            raise OSError('the answer from %s is larger than %d MB' % (host, MAX_BODY >> 20))
+            raise too_big()
         if not unpack.eof:
             raise OSError('the connection closed before the whole answer arrived')
     return body

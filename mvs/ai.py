@@ -232,8 +232,16 @@ class OpenAIStyleClient:
 
     def _read_stream(self, response):
         """The joined answer text of a server-sent-events chat response."""
-        parts, thinking, last, size = [], 0, 0.0, 0
-        for raw in response:
+        parts, thinking, last, size, read = [], 0, 0.0, 0, 0
+        while True:
+            # The answer cap counts only answer text; a server sending one endless line,
+            # or endless lines that are not answer text, is cut off here.
+            raw = response.readline(MAX_ANSWER + 1)
+            if not raw:
+                break
+            read += len(raw)
+            if len(raw) > MAX_ANSWER or read > 4 * MAX_ANSWER:
+                raise self._too_long()
             line = raw.decode('utf-8', 'replace').strip()
             if not line.startswith('data:'):
                 continue
@@ -428,8 +436,7 @@ def forget_key(account='api-key'):
 
 def load_settings(data_dir):
     try:
-        with open(os.path.join(data_dir, SETTINGS_FILE), 'r', encoding='utf-8') as f:
-            settings = json.load(f)
+        settings = macutil.load_json(os.path.join(data_dir, SETTINGS_FILE))
     except (OSError, ValueError):
         settings = {}
     settings.setdefault('provider', 'local')

@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 5
-Current category / sweep: re-audit (bugs, code quality, security), sweep 1
+Current category / sweep: re-audit (bugs, code quality, security), sweep 7
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -151,6 +151,9 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 5 | code quality | 5 | 6 | 6 | 0 | no |
 | 5 | security | 6 | 4 | 4 | 0 | no |
 | 5 | bugs | 6 | 4 | 3 | 0 | no (the fourth, a cut gzip answer, was already fixed in code quality #5) |
+| 5 | bugs | 7 | 3 | 3 | 0 | no |
+| 5 | security | 7 | 4 | 4 | 0 | no |
+| 5 | code quality | 6 | 9 | 9 | 0 | no |
 
 ### Stage 1 details
 
@@ -693,6 +696,18 @@ Bugs #6 (independent review of sweep 5 on a `git archive` copy; each new test fa
 - The AppleScript checks needed their parts in order, so `set c to "/tmp/.agent"` before `do shell script c`, or a password prompt built in a variable first, went unflagged. Those parts are now searched anywhere after `osascript`. Both in `test_suspicious_commands`.
 - `unused_stamp` reserves the JSON name by creating the file, but `write_json` deleted and recreated it, so a second run starting in that gap got the same stamp and the first run failed with FileExistsError. `write_json` now writes into the reserved file when it is still the empty single-link regular file that was made, and replaces anything else. In `test_report_folder_odd_files`.
 - A gzip answer cut short: already fixed at HEAD by code quality #5.
+
+Bugs #7, security #7, code quality #6 (three independent reviews on `git archive` copies; each new test fails on the old code; demo outputs and a real snapshot's offline result byte-identical; a full offline check of this Mac gives the same 712 CVE findings and 5 malware leads)
+- Shell startup files and cron tables still went through `splitlines()` line by line, so the sweep 6 joining never reached them: a `.zshrc` with `curl ... |` and `bash` on the next line, or `\x1e` before the pipe, gave no finding, and a cron line was split into two Low findings (bugs, security). Profiles now use `_shell_lines`, which returns each command with the line it starts on; cron splits on newlines only. Test `test_profiles_and_cron_keep_pipes_whole`.
+- A lone `&` at the end of a line joined it to the next, so `nohup ./agent &` followed by `ls /tmp/x` became a High finding. Only `|`, `||`, `&&` and `\` continue a line now (bugs).
+- After an operator the shell skips blank and comment lines, and `|\` then a newline is a continuation too; all three were missed. Joining is matched per physical line, so 50,000 continued lines take 0.17 s (bugs, security).
+- Download-and-run forms not flagged: `| /bin/bash`, `| sudo -E bash`, `| env sh`, `|& bash`, `| "bash"`, `bash -c "$(curl ...)"` (the one-liner Mac stealer lures ask people to paste) and `bash <(curl ...)`. The pipe target may carry a path, sudo or env with options, or quotes, and a new check covers a shell given `$(curl` or `<(curl`. No new part can run past a separator, and the padded-input timing test covers them (security).
+- JSON read with plain `open()` from folders the user owns: a FIFO named like a report hung the compare with the last run and the window's start, and `[` nested 200,000 deep raised RecursionError, which ended the run with no report. `macutil.load_json` opens regular files only, with a size limit, and turns too-deep nesting into ValueError; reports, settings, the snapshot, the user products file, the known-bad hash list and npm `package.json` files use it (security, code quality).
+- A streamed AI answer counted only answer text toward its 4 MB cap, so one endless line was read whole (2 GB in the reviewer's test). Lines are read with a limit and the whole stream has a cap (security). Test `test_stream_lines_have_a_size_limit`.
+- The database sync time is escaped in the HTML report like every other value (security hardening; the value is made locally).
+- `launch_items` repeated the plist loading in macutil; `macutil.load_plist` returns None for unreadable files and the error tuple and size limit are private again. The cron job filter is one function; the "larger than" error in `_body` is built in one place; report.py imports macutil like the other modules (code quality).
+- README: Explain sends a short list of hosts entries, SSH key comments or proxy addresses for those rows, not a hosts file line; `mvs/netutil.py` is in the file list; 149 tests (code quality).
+- Tests: the window, tool table, redaction and autostart tests moved to the classes they test; the four tests that call `mvs.packages` directly sit in a new Packages class; repeated local imports removed (code quality).
 
 ## Stage 4: midpoint review
 

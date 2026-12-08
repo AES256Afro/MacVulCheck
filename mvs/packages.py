@@ -10,11 +10,10 @@ Read: site-packages of python.org Python, Homebrew Python and the user's own
 folders and virtual environments are not read; they belong to their projects.
 """
 import glob
-import json
 import os
 import re
 
-from . import SEVERITY_ORDER, netutil
+from . import SEVERITY_ORDER, macutil, netutil
 from .versioncmp import compare_versions, version_in_range, version_key
 
 OSV_BATCH = 'https://api.osv.dev/v1/querybatch'
@@ -89,8 +88,7 @@ def _listdir(path):
 
 def _read_json(path):
     try:
-        with open(path, encoding='utf-8') as f:
-            data = json.load(f)
+        data = macutil.load_json(path)
     except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
