@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 5
-Current category / sweep: Stages 5 and 6 closed (bugs, code quality and security each stopped at the 10-sweep cap); Stage 7
+Current category / sweep: all stages closed; three questions held for the owner
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -12,7 +12,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 - [x] Stage 4: midpoint review (what you might be missing, 2 items built, 2 planned; audit-mural-midpoint.html)
 - [x] Stage 5: re-audit (bugs, code quality and security stopped at the 10-sweep cap; M5 and M6 done, M3 HELD)
 - [x] Stage 6: close the gaps (seven gaps, each with what, why and fix)
-- [ ] Stage 7: final mural
+- [x] Stage 7: final mural (audit-mural-final.html: Done, Changed, Planned, Suggested, Held/Blocked, Stats)
 
 ## Sweep history
 | Stage | Category | Sweep # | Issues found | Fixed | Blocked | Clean? |
@@ -861,6 +861,7 @@ Each gap: what it is, why it matters, and the fix with how it was checked.
 ## Held for approval
 - Keychain: `ai.protect_key` puts the AI API key on the `security` command line (visible in `ps` while it runs). The fix is to pass it on stdin with `security -i`. It changes how a credential is stored and has to be tested against the real login keychain. Approve the change and a test write of a dummy item?
 - AI key and address: the settings file keeps the API address and the keychain reference separately, so anyone able to edit that file can make the next Explain send the saved key to another address, and a hosted API may be entered as `http://`, sending the key unencrypted. The fix is to store the address the key was saved for and drop the key when it differs, keep the keychain account equal to the provider, and refuse `http://` for anything but this Mac. It changes how a credential is stored and sent. Approve?
-- Push: 71 local commits on `main` (all of this audit) are not pushed to the public GitHub repo. Push them?
+- Push: 84 local commits on `main` (all of this audit, through the Stage 7 commit) are not pushed to the public GitHub repo. Push them?
 
 ## Blocked (with reason)
+None. Every item was fixed, left as is with a reason in its sweep notes, or held above.

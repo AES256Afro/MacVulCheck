@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MacVulCheck audit: final</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1c2330;--dim:#5d6878;--line:#dfe3ea;--ok:#2f7d32;--warn:#b45309;--hold:#a8071a;--bar:#1f5fbf}
+@media(prefers-color-scheme:dark){:root{--bg:#12161c;--card:#1a2029;--ink:#e4e8ee;--dim:#98a3b3;--line:#2c3542;--ok:#6cc070;--warn:#f0a050;--hold:#ff7b7b;--bar:#6ea0ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}
+main{max-width:1100px;margin:0 auto;padding:28px 20px 60px}
+h1{margin:0 0 4px;font-size:28px}
+h2{margin:34px 0 10px;font-size:19px}
+.dim{color:var(--dim)}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.big{font-size:30px;font-weight:700;display:block}
+.stage{display:flex;gap:10px;align-items:baseline}
+.badge{font-size:12px;font-weight:600;border-radius:999px;padding:1px 9px;border:1px solid}
+.done{color:var(--ok)}.next{color:var(--warn)}.held{color:var(--hold)}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--dim)}
+td.n{text-align:right;white-space:nowrap}
+.bar{height:8px;background:var(--bar);border-radius:4px;min-width:2px}
+ul{margin:6px 0;padding-left:20px}
+li{margin:4px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>MacVulCheck audit: final</h1>
+<p class="dim">All seven stages. 84 local commits on <code>main</code>, none pushed: the push waits for the owner.</p>
+
+<div class="grid">
+  <div class="card"><span class="big">147</span>sweeps over stages 1, 2, 3 and 5</div>
+  <div class="card"><span class="big">408</span>issues found, 404 fixed, 0 blocked, 4 left as is with a reason</div>
+  <div class="card"><span class="big">70 &rarr; 162</span>tests, plus a window test and a CI workflow</div>
+  <div class="card"><span class="big">3</span>questions held for the owner</div>
+</div>
+
+<h2>Done</h2>
+<div class="grid">
+  <div class="card"><div class="stage"><b>1. Design and usability</b><span class="badge done">done</span></div>
+    <p class="dim">39 sweeps, 58 issues. Quality of life retired after 9; design, function and usability stopped at the 10-sweep cap.</p></div>
+  <div class="card"><div class="stage"><b>2. Code, bugs, security</b><span class="badge done">done</span></div>
+    <p class="dim">29 sweeps, 66 issues. Code quality and security retired after 4, bugs after 21. Matcher checked against 625,553 probes. M1, M2, M4 done; M3 held.</p></div>
+  <div class="card"><div class="stage"><b>3. Polish</b><span class="badge done">done</span></div>
+    <p class="dim">49 sweeps, 83 issues. Quality of life, optimization and new features retired; readability, usability and visual stopped at the cap. Readability finished after the midpoint mural, which had already called the stage done.</p></div>
+  <div class="card"><div class="stage"><b>4. Midpoint review</b><span class="badge done">done</span></div>
+    <p class="dim">Six gaps named: two built, one checked, two planned (M5, M6), two held.</p></div>
+  <div class="card"><div class="stage"><b>5. Re-audit</b><span class="badge done">done</span></div>
+    <p class="dim">30 sweeps, 201 issues, counters reset. Bugs, code quality and security each stopped at the 10-sweep cap. M5 (packages on osv.dev) and M6 (weekly launchd job) built.</p></div>
+  <div class="card"><div class="stage"><b>6. Close the gaps</b><span class="badge done">done</span></div>
+    <p class="dim">Seven gaps with what, why and fix in AUDIT_LOG.md: CI steps run here, 3.8 checked statically, app rebuilt, launchd command run, limits and redaction checked.</p></div>
+</div>
+
+<h2>Issues found per category</h2>
+<table>
+<thead><tr><th>Stage</th><th>Category</th><th class="n">Sweeps</th><th class="n">Found</th><th style="width:40%"></th></tr></thead>
+<tbody>
+<tr><td>5</td><td>code quality</td><td class="n">10</td><td class="n">97</td><td><div class="bar" style="width:100%"></div></td></tr>
+<tr><td>3</td><td>readability</td><td class="n">10</td><td class="n">61</td><td><div class="bar" style="width:63%"></div></td></tr>
+<tr><td>2</td><td>bugs</td><td class="n">21</td><td class="n">58</td><td><div class="bar" style="width:60%"></div></td></tr>
+<tr><td>5</td><td>bugs</td><td class="n">10</td><td class="n">52</td><td><div class="bar" style="width:54%"></div></td></tr>
+<tr><td>5</td><td>security</td><td class="n">10</td><td class="n">52</td><td><div class="bar" style="width:54%"></div></td></tr>
+<tr><td>1</td><td>design</td><td class="n">10</td><td class="n">28</td><td><div class="bar" style="width:29%"></div></td></tr>
+<tr><td>1</td><td>function</td><td class="n">10</td><td class="n">16</td><td><div class="bar" style="width:16%"></div></td></tr>
+<tr><td>1</td><td>usability</td><td class="n">10</td><td class="n">8</td><td><div class="bar" style="width:8%"></div></td></tr>
+<tr><td>3</td><td>usability</td><td class="n">10</td><td class="n">7</td><td><div class="bar" style="width:7%"></div></td></tr>
+<tr><td>1</td><td>quality of life</td><td class="n">9</td><td class="n">6</td><td><div class="bar" style="width:6%"></div></td></tr>
+<tr><td>3</td><td>new features</td><td class="n">10</td><td class="n">6</td><td><div class="bar" style="width:6%"></div></td></tr>
+<tr><td>3</td><td>visual</td><td class="n">10</td><td class="n">5</td><td><div class="bar" style="width:5%"></div></td></tr>
+<tr><td>2</td><td>code quality</td><td class="n">4</td><td class="n">4</td><td><div class="bar" style="width:4%"></div></td></tr>
+<tr><td>2</td><td>security</td><td class="n">4</td><td class="n">4</td><td><div class="bar" style="width:4%"></div></td></tr>
+<tr><td>3</td><td>optimization</td><td class="n">6</td><td class="n">4</td><td><div class="bar" style="width:4%"></div></td></tr>
+<tr><td>3</td><td>quality of life</td><td class="n">3</td><td class="n">0</td><td></td></tr>
+</tbody>
+</table>
+
+<h2>Changed</h2>
+<div class="grid">
+  <div class="card"><b>Matching</b><ul>
+    <li>Vendor range dialects read from the real CVE data; a range that names a fix stops there.</li>
+    <li>Extension, web client and library records no longer match a Mac app by name.</li>
+    <li>Go standard library CVEs match the Go toolchain; Firefox ESR told apart.</li></ul></div>
+  <div class="card"><b>Malware scan</b><ul>
+    <li>Command checks read shell text the way the shell does: quotes, comments, continued lines, <code>${...}</code>, <code>$'...'</code>.</li>
+    <li>Download-and-run caught through wrappers, filters, here-strings and temp files; arguments of running programs are not read as shell text.</li>
+    <li>Every check is linear: half a million characters of padding take under half a second.</li></ul></div>
+  <div class="card"><b>Safety</b><ul>
+    <li>Files the scan finds are read only if regular and small enough; a FIFO or a sparse file cannot stall it.</li>
+    <li>Run with sudo, it refuses symlinks and hard links a user could plant in its folders.</li>
+    <li>Explain removes many more kinds of secrets before text leaves the Mac.</li></ul></div>
+  <div class="card"><b>New</b><ul>
+    <li>Each report says what changed since the last check.</li>
+    <li><code>--packages</code>: pip and npm packages looked up on osv.dev.</li>
+    <li><code>--schedule-plist</code>: a weekly job file, installed only by the user.</li></ul></div>
+</div>
+
+<h2>Planned</h2>
+<table>
+<thead><tr><th>Milestone</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>M1 Window smoke test in the suite</td><td class="done">Done</td></tr>
+<tr><td>M2 Helper receipts do not shadow the app</td><td class="done">Done</td></tr>
+<tr><td>M3 AI key passed to <code>security</code> on stdin</td><td class="held">Held: changes how a credential is stored</td></tr>
+<tr><td>M4 Docs match the code</td><td class="done">Done</td></tr>
+<tr><td>M5 Python and Node packages (osv.dev)</td><td class="done">Done</td></tr>
+<tr><td>M6 Scheduled weekly check</td><td class="done">Done; not loaded into launchd here</td></tr>
+</tbody>
+</table>
+
+<h2>Suggested</h2>
+<table>
+<thead><tr><th>Suggestion</th><th>What happened</th></tr></thead>
+<tbody>
+<tr><td>Say what changed since the last check</td><td class="done">Built</td></tr>
+<tr><td>CI on every push</td><td class="done">Built; first run comes with the push</td></tr>
+<tr><td>Check the Python 3.8 promise</td><td class="done">Grammar and library calls checked; README says what was tested</td></tr>
+<tr><td>Say plainly that command checks are patterns</td><td class="done">README Limits</td></tr>
+<tr><td>Check redaction against real CVE text</td><td class="done">Run over a sample of the local database</td></tr>
+<tr><td>Write reports relative to one folder descriptor (closes a small race under sudo)</td><td class="next">Left as is: larger change than the gap</td></tr>
+</tbody>
+</table>
+
+<h2>Held / Blocked</h2>
+<table>
+<thead><tr><th>Item</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td class="held">Push 84 local commits</td><td>Publishes to the public repo; the owner decides.</td></tr>
+<tr><td class="held">M3: AI key to <code>security -i</code> on stdin</td><td>Changes credential storage; needs a test write to the real login keychain.</td></tr>
+<tr><td class="held">Bind the AI key to its address, refuse http</td><td>Changes how a credential is stored and sent.</td></tr>
+<tr><td>Blocked</td><td>None.</td></tr>
+</tbody>
+</table>
+
+<h2>Stats</h2>
+<div class="grid">
+  <div class="card"><span class="big">31</span>files changed, 5,146 lines added, 803 removed</div>
+  <div class="card"><span class="big">712 / 5 / 24</span>CVE findings, malware leads and autostart entries on this Mac, unchanged by every batch since Stage 5 began</div>
+  <div class="card"><span class="big">3.9 to 3.15</span>Python versions the suite passes on</div>
+  <div class="card"><span class="big">0</span>new dependencies</div>
+</div>
+</main>
+</body>
+</html>
