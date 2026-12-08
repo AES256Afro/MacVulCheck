@@ -106,6 +106,10 @@ def setting_action(check):
     return _action(run, admin=admin, open=page, caution=check.get('caution') or '')
 
 
+def package_action(finding):
+    return _action(open=('Open advisory', finding['url'], False))
+
+
 def virus_action(finding):
     title = finding.get('title') or ''
     if title.startswith('ClamAV detection') and finding.get('detail') and os.path.exists(finding['detail']):

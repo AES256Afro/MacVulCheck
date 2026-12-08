@@ -353,6 +353,25 @@ def _malware(malware):
     return ''.join(out)
 
 
+def _packages(pk):
+    out = ['<h2 id="packages">Python and Node packages</h2>',
+           '<p class="dim">%s installed for the whole Mac, looked up on osv.dev. Project folders and '
+           'virtual environments are not read.</p>' % plural(pk['checked'], 'package')]
+    if not pk['findings']:
+        out.append('<div class="box"><p>No advisories for these package versions.</p></div>')
+    else:
+        rows = ['<tr><td class="n">%s</td><td><b>%s %s</b> (%s)<br><span class="dim">%s</span></td>'
+                '<td>%s<br>%s%s</td><td>%s</td></tr>' % (
+                    _tag(f['severity']), e(f['package']), e(f['version']), e(f['ecosystem']),
+                    e(f['location']), _link(f['url'], f['id']),
+                    e(', '.join(f['cves'])) + '<br>' if f['cves'] else '', e(f['summary']), e(f['action']))
+                for f in pk['findings']]
+        out.append(_table(['Severity', 'Package', 'Advisory', 'What to do'], rows))
+    if pk.get('notes'):
+        out.append('<ul class="dim">%s</ul>' % ''.join('<li>%s</li>' % e(n) for n in pk['notes']))
+    return ''.join(out)
+
+
 def _hardening(items):
     out = ['<h2 id="hardening">Suggested system changes</h2>',
            '<p class="dim">Commands run in Terminal; most start with sudo and ask for your password. '
@@ -414,8 +433,10 @@ def _coverage(vuln, inventory):
 
 _LIMITS = [
     'Version matching covers apps in /Applications and ~/Applications, Homebrew formulae and casks, '
-    'and a few runtimes installed from .pkg files. Browser extensions, plug-ins, firmware, '
-    'Python and Node packages, and programs copied by hand elsewhere are not covered.',
+    'and a few runtimes installed from .pkg files. Python and Node packages installed for the whole '
+    'Mac are looked up on osv.dev only with --packages (or the window\'s "Python/Node packages" box); project '
+    'folders and virtual environments are not read. Browser extensions, plug-ins, firmware and '
+    'programs copied by hand elsewhere are not covered.',
     'macOS is matched by version. A CVE with no fixed version on record is treated as fixed when '
     'a macOS update was installed after the CVE was published, or when there is no update history '
     'to compare with.',
@@ -452,6 +473,9 @@ def render_html(result):
     if result.get('malware') is not None:
         nav.append(('#malware', 'Malware scan'))
         body.append(_malware(result['malware']))
+    if result.get('packages') is not None:
+        nav.append(('#packages', 'Packages'))
+        body.append(_packages(result['packages']))
     if result.get('hardening') is not None:
         nav.append(('#hardening', 'System changes'))
         body.append(_hardening(result['hardening']))

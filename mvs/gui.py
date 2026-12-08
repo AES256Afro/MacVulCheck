@@ -136,6 +136,11 @@ def findings_rows(result):
         if f['severity'] != 'Info':
             rows.append((f['severity'], f.get('category') or 'Malware', f['title'],
                          f.get('detail') or '', f.get('fix') or '', actions.malware_action(f)))
+    for f in (result.get('packages') or {}).get('findings') or []:
+        rows.append((f['severity'], 'Package', '%s %s: %s' % (f['package'], f['version'], f['summary'] or f['id']),
+                     '%s%s (%s, %s)' % (f['id'], ' / ' + ', '.join(f['cves']) if f['cves'] else '',
+                                        f['ecosystem'], f['location']),
+                     f['action'], actions.package_action(f)))
     for h in result.get('hardening') or []:
         if h['status'] in ('fail', 'warn'):
             how = list(h.get('steps') or [])
@@ -306,6 +311,11 @@ class App:
             w.pack(anchor='w', pady=1)
             self.parts[key] = var
             self.option_widgets.append(w)
+        # Off by default: the lookup sends package names and versions to osv.dev.
+        self.packages = tk.BooleanVar(value=False)
+        w = ttk.Checkbutton(box, text='Python/Node packages (osv.dev)', variable=self.packages)
+        w.pack(anchor='w', pady=1)
+        self.option_widgets.append(w)
 
         box = ttk.LabelFrame(left, text='ClamAV scan', padding=10)
         box.pack(fill='x', pady=(10, 0))
@@ -356,7 +366,8 @@ class App:
 
     def choices(self):
         return {'parts': {k: bool(v.get()) for k, v in self.parts.items()}, 'scan': self.scan.get(),
-                'scan_path': self.scan_path.get(), 'update_db': bool(self.update_db.get())}
+                'scan_path': self.scan_path.get(), 'update_db': bool(self.update_db.get()),
+                'packages': bool(self.packages.get())}
 
     def _restore_choices(self, saved):
         for key, value in (saved.get('parts') or {}).items():
@@ -368,6 +379,8 @@ class App:
             self.scan_path.set(saved['scan_path'])
         if isinstance(saved.get('update_db'), bool):
             self.update_db.set(saved['update_db'])
+        if isinstance(saved.get('packages'), bool):
+            self.packages.set(saved['packages'])
         self._scan_changed()
 
     def _scan_changed(self):
@@ -609,6 +622,8 @@ class App:
             return
         argv = ['--out', REPORTS]
         argv += ['--skip=%s' % k for k, v in self.parts.items() if not v.get()]
+        if self.packages.get():
+            argv.append('--packages')
         if self.scan.get():
             argv += ['--scan', self.scan.get()]
             if self.scan.get() == 'custom':

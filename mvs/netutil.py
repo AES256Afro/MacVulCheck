@@ -40,13 +40,13 @@ def ssl_context():
     return _CONTEXT
 
 
-def _open(url, params, headers, timeout):
+def _open(url, params, headers, timeout, data=None):
     if params:
         url = url + '?' + urllib.parse.urlencode(params)
     h = {'User-Agent': UA}
     if headers:
         h.update(headers)
-    req = urllib.request.Request(url, headers=h)
+    req = urllib.request.Request(url, data=data, headers=h)
     try:
         return urllib.request.urlopen(req, timeout=timeout, context=ssl_context())
     except urllib.error.HTTPError as e:
@@ -79,6 +79,18 @@ def http_get_json(url, params=None, headers=None, timeout=60):
     if headers:
         h.update(headers)
     return json.loads(http_get_bytes(url, params, h, timeout).decode('utf-8'))
+
+
+def http_post_json(url, body, timeout=60):
+    """POST body as JSON and return the JSON answer."""
+    data = json.dumps(body).encode('utf-8')
+    with _open(url, None, {'Content-Type': 'application/json', 'Accept': 'application/json'},
+               timeout, data) as r:
+        try:
+            return json.loads(r.read().decode('utf-8'))
+        except _CUT_SHORT as e:
+            raise OSError('the connection closed before the whole answer arrived (%s)'
+                          % e.__class__.__name__) from e
 
 
 def http_get_text(url, params=None, headers=None, timeout=60):

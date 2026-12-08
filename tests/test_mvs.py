@@ -1229,6 +1229,77 @@ class CommandLine(unittest.TestCase):
         for text in ('Update the password manager', 'improper auth: bypass', 'brew upgrade token-tools'):
             self.assertEqual(ai.redact(text), text)
 
+    def test_packages_inventory(self):
+        from mvs import packages
+        with tempfile.TemporaryDirectory() as folder:
+            site = os.path.join(folder, 'site-packages')
+            for d in ('Jinja2-2.10.dist-info', 'jinja2', 'zope.interface-6.0.dist-info', 'old_pkg-1.0.egg-info'):
+                os.makedirs(os.path.join(site, d))
+            nm = os.path.join(folder, 'node_modules')
+            for rel, info in (('lodash', {'name': 'lodash', 'version': '4.17.15'}),
+                              ('@scope/tool', {'name': '@scope/tool', 'version': '1.2.3'}),
+                              ('broken', None)):
+                os.makedirs(os.path.join(nm, rel))
+                with open(os.path.join(nm, rel, 'package.json'), 'w') as f:
+                    f.write(json.dumps(info) if info else '{nope')
+            py = packages.python_packages([site, site])
+            self.assertEqual(sorted((p['name'], p['version']) for p in py),
+                             [('jinja2', '2.10'), ('old-pkg', '1.0'), ('zope-interface', '6.0')])
+            js = packages.node_packages([nm])
+            self.assertEqual([(p['name'], p['version']) for p in js], [('@scope/tool', '1.2.3'), ('lodash', '4.17.15')])
+
+    def test_packages_osv_lookup(self):
+        from mvs import packages
+        pk = [{'ecosystem': 'PyPI', 'name': 'jinja2', 'version': '2.10', 'location': '/x'},
+              {'ecosystem': 'npm', 'name': 'left-pad', 'version': '1.0.0', 'location': '/y'}]
+        sent = []
+
+        def post(url, body):
+            sent.append(body)
+            return {'results': [{'vulns': [{'id': 'PYSEC-1'}, {'id': 'GHSA-1'}, {'id': 'GHSA-2'}]}, {}]}
+
+        records = {
+            'PYSEC-1': {'id': 'PYSEC-1', 'aliases': ['CVE-2019-1'], 'summary': 'sandbox escape',
+                        'affected': [{'package': {'ecosystem': 'PyPI', 'name': 'Jinja2'},
+                                      'ranges': [{'events': [{'introduced': '0'}, {'fixed': '2.10.1'}]}]}]},
+            'GHSA-1': {'id': 'GHSA-1', 'aliases': ['CVE-2019-1'], 'summary': 'sandbox escape',
+                       'database_specific': {'severity': 'HIGH'},
+                       'affected': [{'package': {'ecosystem': 'PyPI', 'name': 'jinja2'},
+                                     'ranges': [{'events': [{'fixed': '3.1.6'}, {'fixed': '2.10.1'},
+                                                            {'fixed': '2.9'}]}]}]}}
+
+        def get(url):
+            vid = url.rsplit('/', 1)[1]
+            if vid not in records:
+                raise OSError('HTTP 404')
+            return records[vid]
+
+        out = packages.check(pk, post=post, get=get)
+        self.assertEqual(sent[0]['queries'][0], {'package': {'name': 'jinja2', 'ecosystem': 'PyPI'}, 'version': '2.10'})
+        self.assertEqual(out['checked'], 2)
+        # PYSEC-1 and GHSA-1 are one CVE: the rated GitHub record is kept, with the lowest later fix.
+        self.assertEqual([(f['id'], f['severity'], f['fixed_in']) for f in out['findings']],
+                         [('GHSA-1', 'High', '2.10.1'), ('GHSA-2', 'Unknown', '')])
+        self.assertIn('Update jinja2 to 2.10.1 or later.', out['findings'][0]['action'])
+        self.assertEqual(packages.by_package(out['findings']),
+                         [{'ecosystem': 'PyPI', 'package': 'jinja2', 'version': '2.10', 'advisories': 2,
+                           'worst': 'High', 'update_to': '2.10.1'}])
+        self.assertTrue(any('GHSA-2' in n for n in out['notes']))
+        html = report.render_html({'meta': {}, 'packages': {'checked': 2, 'findings': [
+            dict(out['findings'][0], summary='<script>x</script>')], 'notes': []}})
+        self.assertIn('id="packages"', html)
+        self.assertNotIn('<script>x', html)
+        if gui is not None:  # defined at the end of this file
+            rows = gui.findings_rows({'packages': out})
+            self.assertEqual(rows[0][1], 'Package')
+            self.assertEqual(rows[0][5]['open'][1], 'https://osv.dev/vulnerability/GHSA-1')
+
+    def test_packages_option_needs_this_mac(self):
+        import macvulnscan
+        with mock.patch('sys.stderr'), self.assertRaises(SystemExit):
+            macvulnscan.parse_args(['--demo', '--packages'])
+        self.assertTrue(macvulnscan.parse_args(['--packages']).packages)
+
     def test_autostart_text(self):
         from mvs.malware_scan import autostart_text
         self.assertEqual(autostart_text({'autoruns': 24, 'launch_items': 24}),
@@ -1420,6 +1491,13 @@ class AiClients(unittest.TestCase):
     def setUp(self):
         FakeModelServer.requests = []
         FakeModelServer.reject_max_tokens = False
+
+    def test_http_post_json(self):
+        answer = netutil.http_post_json(self.url + '/v1/chat/completions', {'model': 'qwen', 'messages': []})
+        self.assertIn('choices', answer)
+        self.assertEqual(FakeModelServer.requests[0][1], {'model': 'qwen', 'messages': []})
+        with self.assertRaises(netutil.HttpError):
+            netutil.http_post_json(self.url + '/v1/chat/completions', {'model': 'broken'})
 
     def test_local_server(self):
         client = ai.make_client('local', self.url + '/v1/', 'qwen')

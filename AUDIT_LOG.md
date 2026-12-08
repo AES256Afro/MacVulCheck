@@ -634,6 +634,17 @@ M4. Docs match the code
 - Tasks: test count 118, `tests/test_window.py` listed, window behaviour section checked against gui.py.
 - Done when: the README numbers match `unittest` output. Status: done (bugs sweep 7).
 
+### Stage 5 plan
+M5. Python and Node packages
+- Goal: pip and npm packages installed for the whole Mac are checked, since their advisories are filed per ecosystem and not as NVD products.
+- Tasks: `mvs/packages.py` reads dist-info and egg-info folders in python.org, Homebrew and user site-packages and `package.json` in the global node_modules (scoped packages included); `--packages` (and an off-by-default window box) looks them up with OSV's batch query, reads each advisory, keeps one finding per CVE per package (the GitHub record when it carries a rating), and picks the lowest fixed version above the installed one. Results go to the terminal (one line per package with the version that clears every advisory), a "Python and Node packages" report section, the JSON, and the window's Other findings with an "Open advisory" button. `--no-network` skips the lookup with a note; `--demo` and `--inventory` refuse the option. `netutil.http_post_json` added.
+- Done when: unit tests with a fake OSV pass, a live lookup of made-up packages returns real advisories, and the window fits at 1060x760. Status: done. Tests `test_packages_inventory`, `test_packages_osv_lookup`, `test_packages_option_needs_this_mac`, `test_http_post_json`. Live check with jinja2 2.10 and lodash 4.17.15 (not this Mac's packages): 11 advisories, "jinja2 2.10: 6 advisories, update to 3.1.6 or later". The first label, "Python and Node packages (asks osv.dev)", widened the left column and cut "Reports folder"; a note line under a shorter label pushed the VirusTotal field off; the box now reads "Python/Node packages (osv.dev)" and everything fits.
+
+M6. Scheduled checks
+- Goal: a weekly check without starting it by hand, with nothing installed behind the user's back.
+- Tasks: `--schedule-plist FILE` writes a launchd job (Monday 09:00, same `--out`, `--data-dir` and `--skip`, log in the reports folder) and prints the commands to turn it on and off.
+- Done when: the file passes `plutil -lint`, its command starts from another folder, and `test_schedule_plist` passes. Status: done. Loading it into launchd was not tried here: that changes this Mac's login items, which is the user's call.
+
 ## Close the Gaps
 
 ## Held for approval

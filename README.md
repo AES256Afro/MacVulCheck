@@ -43,6 +43,7 @@ Other ways to run it:
 | `python3 macvulnscan.py --snapshot-out mac.json` | Saves the software inventory; `--inventory mac.json` checks it later or on another machine. |
 | `python3 macvulnscan.py --skip malware` | Leaves a part out (`vulnerabilities`, `virus`, `malware`, `hardening`). |
 | `python3 macvulnscan.py --vt-key KEY` | Looks up the SHA-256 of flagged files on VirusTotal (or set `VT_API_KEY`). Only hashes are sent. |
+| `python3 macvulnscan.py --packages` | Also looks up the Python packages (python.org, Homebrew and `pip install --user` site-packages) and global npm packages on [osv.dev](https://osv.dev), which holds the PyPI and npm advisories NVD does not map to products. Sends each package's name and version there; off by default, and the window's "Python/Node packages (osv.dev)" box does the same. |
 | `python3 macvulnscan.py --schedule-plist job.plist` | Writes a launchd job that runs the check every Monday at 09:00 (with the same `--out`, `--data-dir` and `--skip`), and prints the two commands that turn it on and off. Nothing is installed until you run them. Each run compares itself with the last report, so the HTML report says what is new. |
 
 Everything works as a normal user; no sudo needed. Give Terminal (or the app) Full Disk Access in System Settings > Privacy & Security if you want the malware scan to read every user folder.
@@ -181,7 +182,7 @@ Apple patches the current macOS and the two releases before it. A Mac on an olde
 
 ## Limits
 
-- Apps in /Applications and ~/Applications, Homebrew formulae and casks, and a few runtimes from .pkg installers are checked. Browser extensions, plug-ins, firmware, pip and npm packages, and programs copied elsewhere by hand are not.
+- Apps in /Applications and ~/Applications, Homebrew formulae and casks, and a few runtimes from .pkg installers are checked. pip and npm packages installed for the whole Mac are looked up on osv.dev only with `--packages`; project folders and virtual environments are not read. Browser extensions, plug-ins, firmware and programs copied elsewhere by hand are not checked.
 - Microsoft Office, Steam and a few others have no version ranges that can be compared. The report lists them as not comparable.
 - A macOS CVE with no fixed version on record counts as fixed once an update was installed after its publication date.
 - "All versions" records with no fixed version that are older than a year are left out; they nearly always lack data.
@@ -194,7 +195,7 @@ Apple patches the current macOS and the two releases before it. A Mac on an olde
 python3 -m unittest discover -s tests
 ```
 
-132 tests, no network or particular Mac state needed. The model client tests talk to a fake server on 127.0.0.1. The window tests are skipped on a Python without tkinter, and the test that opens the window on the demo data is skipped where no window server is reachable (SSH, a sandbox).
+136 tests, no network or particular Mac state needed. The model client tests talk to a fake server on 127.0.0.1. The window tests are skipped on a Python without tkinter, and the test that opens the window on the demo data is skipped where no window server is reachable (SSH, a sandbox).
 
 ## Layout
 
@@ -212,6 +213,7 @@ mvs/actions.py        what the window's Run and Open buttons do
 mvs/virus_scan.py     XProtect, Gatekeeper, Remediator history, Defender, ClamAV
 mvs/malware_scan.py   heuristic malware checks
 mvs/hardening.py      setting checks
+mvs/packages.py       Python and Node packages, looked up on osv.dev
 mvs/report.py         HTML, JSON, CSV
 mvs/gui.py            desktop window
 mvs/gui_ai.py         the window's AI help tab and Explain pop-up

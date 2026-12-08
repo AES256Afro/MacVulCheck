@@ -17,7 +17,7 @@ import sys
 import time
 from datetime import datetime
 
-from mvs import __version__, fix_matrix, hardening, macutil, plural, report
+from mvs import __version__, fix_matrix, hardening, macutil, packages, plural, report
 from mvs.cve_fetcher import DB_FILE, FIRST_YEAR, CveStore, FeedSync, MemoryStore, load_demo_cves
 from mvs.inventory import DEMO_INVENTORY, InventoryCollector, load_snapshot, os_label, save_snapshot
 from mvs.macutil import c
@@ -47,6 +47,9 @@ def parse_args(argv=None):
                      help='check a saved inventory snapshot instead of this machine')
     src.add_argument('--snapshot-out', metavar='FILE',
                      help='save this machine\'s inventory to FILE (for --inventory elsewhere)')
+    src.add_argument('--packages', action='store_true',
+                     help='also look up the Python and Node packages installed for the whole Mac on '
+                          'osv.dev (sends their names and versions there)')
     src.add_argument('--skip', action='append', choices=PARTS, default=[],
                      help='leave a part out; can be given more than once')
     db = p.add_argument_group('CVE database')
@@ -90,6 +93,8 @@ def parse_args(argv=None):
         p.error('--scan custom needs --scan-path')
     if args.demo and args.inventory:
         p.error('--demo and --inventory cannot be combined')
+    if (args.demo or args.inventory) and args.packages:
+        p.error('--packages reads this Mac, so it cannot be combined with --demo or --inventory')
     if (args.demo or args.inventory) and 'vulnerabilities' in (args.skip or []):
         p.error('--demo and --inventory check software only, so --skip vulnerabilities leaves nothing')
     return args
@@ -285,6 +290,32 @@ def run_hardening(args, inventory, virus):
     return items
 
 
+def run_packages(args, notes):
+    head('Python and Node packages')
+    found = packages.collect()
+    say('  %s installed for the whole Mac' % plural(len(found), 'package'))
+    if args.no_network:
+        notes.append('Python and Node packages were not looked up: the lookup needs osv.dev, '
+                     'and this run was told not to use the network.')
+        say(c('  not looked up (no network)', 'gray'))
+        return None
+    if not found:
+        return {'checked': 0, 'findings': [], 'notes': []}
+    say('  asking osv.dev')
+    try:
+        result = packages.check(found)
+    except OSError as e:
+        notes.append('Python and Node packages could not be looked up on osv.dev (%s).' % e)
+        say(c('  lookup failed: %s' % e, 'yellow'))
+        return None
+    say('  %s' % plural(len(result['findings']), 'advisory', 'advisories'))
+    for g in packages.by_package(result['findings'])[:15]:
+        say('    %s %s %s: %s%s' % (c('%-8s' % g['worst'], sev_color(g['worst'])), g['package'], g['version'],
+                                   plural(g['advisories'], 'advisory', 'advisories'),
+                                   ', update to %s or later' % g['update_to'] if g['update_to'] else ''))
+    return result
+
+
 def is_urgent(result):
     vuln = result.get('vulnerabilities') or {}
     if any(f.get('kev') or f.get('severity') == 'Critical' for f in vuln.get('findings') or []):
@@ -345,7 +376,7 @@ def execute(args):
                        'os_label': os_label(inventory['os']), 'mode_note': mode_note,
                        'root': macutil.is_root() if live else False, 'notes': notes},
               'inventory': inventory, 'vulnerabilities': None, 'virus': None, 'malware': None,
-              'hardening': None}
+              'hardening': None, 'packages': None}
     if 'vulnerabilities' not in args.skip:
         result['vulnerabilities'], result['meta']['database'] = run_vulnerabilities(args, inventory, notes)
     if live:
@@ -356,6 +387,8 @@ def execute(args):
         if 'hardening' not in args.skip:
             virus = result['virus'] or VirusScanner().run()
             result['hardening'] = run_hardening(args, inventory, virus)
+        if args.packages:
+            result['packages'] = run_packages(args, notes)
     result['meta']['elapsed'] = int(time.time() - started)
     if all(result[k] is None for k in PARTS):
         # A report saying "nothing urgent" would read as a clean bill of health.
