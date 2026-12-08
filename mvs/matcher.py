@@ -482,6 +482,26 @@ _OTHER_OS = re.compile(r'windows|linux|android|\bios\b|ipados|iphone|watchos|tvo
 _THIS_OS = re.compile(r'mac ?os|os ?x|darwin|\bmac\b|apple silicon', re.I)
 
 
+_ELSEWHERE = re.compile(r'\b(?:on|for|under|affects?) (?:Microsoft )?(?:Windows|Android|Linux|iOS|iPadOS|'
+                        r'ChromeOS|Chrome OS)\b|\b(?:Windows|Android|Linux)[- ]only\b', re.I)
+_ALSO_MAC = re.compile(r'\b(?:mac ?os|os ?x|darwin|macintosh|mac|unix|posix|bsd|all platforms|'
+                       r'other platforms|multiple platforms|cross-platform|non-Windows)\b', re.I)
+
+
+def other_os_only(desc):
+    """True when a CVE's first sentence ties it to another operating system:
+    "... in Google Chrome on Windows prior to 156 ...".
+
+    Only a complete first sentence counts: descriptions are cut at 240
+    characters, and a cut list could have gone on to name macOS.
+    """
+    m = re.match(r'(.+?\.)(?:\s|$)', desc or '')
+    if not m:
+        return False
+    first = m.group(1)
+    return bool(_ELSEWHERE.search(first)) and not _ALSO_MAC.search(first)
+
+
 def _nums(version):
     return [int(n) for n in re.findall(r'\d+', version or '')]
 
@@ -800,7 +820,8 @@ class Matcher:
             found, _ = self._match_target(t)
             findings.extend(found)
         return {'findings': findings, 'coverage': coverage, 'superseded': superseded,
-                'unversioned': sum(r['unversioned'] for r in coverage)}
+                'unversioned': sum(r['unversioned'] for r in coverage),
+                'other_os': sum(r.get('other_os', 0) for r in coverage)}
 
     # ------------------------------------------------------------ targets ----
     def _app_target(self, item):
@@ -841,6 +862,9 @@ class Matcher:
                              'name-matched' if cves else 'no-data')
         findings, superseded = [], 0
         for cve in cves:
+            if other_os_only(cve.get('desc')):
+                row['other_os'] = row.get('other_os', 0) + 1
+                continue
             hit = (self._eval_configs(cve, target) if cve.get('configs')
                    else self._eval_affected(cve, target))
             if not hit:

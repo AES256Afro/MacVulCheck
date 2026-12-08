@@ -85,6 +85,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 2 | bugs | 19 | 0 | 0 | 0 | yes |
 | 2 | bugs | 20 | 0 | 0 | 0 | yes |
 | 2 | bugs | 21 | 0 | 0 | 0 | yes (retired: 3 clean in a row) |
+| 3 | new features | 1 | 1 | 1 | 0 | no |
 
 ### Stage 1 details
 
@@ -364,6 +365,11 @@ Bugs #20: clean. A full live check of this Mac outside the sandbox, compared wit
 Bugs #21: clean. The settings checks the sandbox hides, run for real: `fdesetup status`, `launchctl print-disabled system` (the "=> enabled" lines read the right way round), `dscl` for root (absent key, root off), the Remote Management launchd file with ARDAgent running, `tmutil destinationinfo` ("No destinations configured"), `sysadminctl -screenLock status` (300 s passes at the limit), firewall and stealth mode. Every parsed result matches the Mac. Bugs retired.
 
 Stage 2 closed: code quality and security retired after sweep 4, bugs after sweep 21. Every milestone below is done except M3, which is HELD.
+
+### Stage 3 details
+
+New features #1
+- CVE records whose first sentence ties them to another operating system ("Google Chrome on Windows prior to ...", "Firefox for Android") matched Macs, because NVD gives such records a plain CPE with no platform. They are now left out and counted; the Coverage section says how many. Only a complete first sentence counts (descriptions are cut at 240 characters), and a sentence that also names macOS, Unix or "all platforms" keeps the record. On this Mac: 9 findings dropped, all correct (7 Firefox for Android, the Windows-only tarfile CVE under both Pythons); a random sample of 20 of the 5,343 records the rule excludes database-wide were all right. Test `test_records_for_another_os_are_left_out`. The demo goes from 565 to 561 findings.
 
 ## Plan and milestones
 

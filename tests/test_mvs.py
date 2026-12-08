@@ -443,6 +443,19 @@ class Matching(unittest.TestCase):
         cves = [cfg_cve('CVE-M', ('cpe:2.3:o:apple:macos:%s:security_update_2025-002:*:*:*:*:*:*' % mac['version'], {}))]
         self.assertEqual(ids(match(cves, inv(os_info=mac))), [])
 
+    def test_records_for_another_os_are_left_out(self):
+        cves = [cfg_cve('CVE-W', ('cpe:2.3:a:google:chrome:*:*:*:*:*:*:*:*', {'ee': '200.0'})),
+                cfg_cve('CVE-M', ('cpe:2.3:a:google:chrome:*:*:*:*:*:*:*:*', {'ee': '200.0'})),
+                cfg_cve('CVE-A', ('cpe:2.3:a:google:chrome:*:*:*:*:*:*:*:*', {'ee': '200.0'}))]
+        cves[0]['desc'] = 'Use after free in ANGLE in Google Chrome on Windows prior to 200.0 allowed x. More.'
+        cves[1]['desc'] = 'Use after free in Google Chrome on Windows and macOS prior to 200.0 allowed x.'
+        cves[2]['desc'] = 'Use after free in Google Chrome on Windows prior to 200.0 allowed a remote attacker to'  # cut off
+        r = match(cves, inv(app('Google Chrome', '150.0.1.1', 'Google LLC')))
+        self.assertEqual(ids(r), ['CVE-A', 'CVE-M'])
+        self.assertEqual(r['other_os'], 1)
+        self.assertTrue(matcher.other_os_only('Spoofing issue in the Downloads component in Firefox for Android. '
+                                              'This vulnerability was fixed in Firefox 159.'))
+
     def test_firefox_esr_is_kept_apart(self):
         cves = [cfg_cve('CVE-R', ('cpe:2.3:a:mozilla:firefox:*:*:*:*:-:*:*:*', {'ee': '150.0'})),
                 cfg_cve('CVE-E', ('cpe:2.3:a:mozilla:firefox:*:*:*:*:esr:*:*:*', {'ee': '140.9'}))]

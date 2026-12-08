@@ -377,6 +377,10 @@ def _coverage(vuln, inventory):
             len(nodata), 'has' if len(nodata) == 1 else 'have', 'its' if len(nodata) == 1 else 'their'))
     if other:
         parts.append('%d cannot be compared by version.' % len(other))
+    if vuln.get('other_os'):
+        parts.append('%s left out because %s only another operating system ("on Windows", '
+                     '"on Android").' % (plural(vuln['other_os'], 'CVE record'),
+                                         'it names' if vuln['other_os'] == 1 else 'they name'))
     out = ['<h2 id="coverage">Coverage</h2>', '<p>%s</p>' % ' '.join(parts)]
     rows = ['<tr><td>%s</td><td class="n">%s</td><td class="n">%d</td><td class="n">%s</td></tr>' % (
         e(c['name']), e(c['version']), c['records'],

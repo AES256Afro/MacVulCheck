@@ -157,7 +157,7 @@ def run_vulnerabilities(args, inventory, notes):
             'name_matches': fix_matrix.build_matrix(named),
             'plan': fix_matrix.build_plan(matched['findings']),
             'coverage': matched['coverage'], 'superseded': matched['superseded'],
-            'unversioned': matched['unversioned']}
+            'unversioned': matched['unversioned'], 'other_os': matched['other_os']}
     counts = report.count_by_severity(real)
     kev = sum(1 for f in real if f['kev'])
     checked = sum(1 for r in matched['coverage'] if r['status'] in ('checked', 'name-matched'))
