@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 2
-Current category / sweep: bugs #17
+Current category / sweep: bugs #18
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -80,6 +80,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 2 | bugs | 14 | 2 | 2 | 0 | no |
 | 2 | bugs | 15 | 0 | 0 | 0 | yes |
 | 2 | bugs | 16 | 4 | 4 | 0 | no |
+| 2 | bugs | 17 | 0 | 0 | 0 | yes |
 
 ### Stage 1 details
 
@@ -341,6 +342,8 @@ Bugs #16 (fresh review of hardening parsers against this Mac's real output, XPro
 - clamscan exits 2 when a folder under ~ is unreadable (macOS privacy controls), and the stale-definitions warning mentions "database": a scan that ran and found something was reported as failed with "no virus definitions". Exit 2 now counts as a finished scan unless the definitions really are missing, and says some folders could not be read. Tests in class `ClamAV` (a stand-in for clamscan; ClamAV is not installed here).
 - Rebuilding the plan list after a new result fired a late selection event that replaced "Software vulnerabilities were not checked" with "Select a program above". An empty selection now leaves the text alone. Added to `tests/test_window.py`.
 - Left open: macOS 27 has no release name in `inventory.NAMES`, and this Mac has no file that names it (the licence heading no longer does), so it shows as "macOS 27.2.1" without a name.
+
+Bugs #17: clean. Regression read of the sweep 16 diff: ClamAV exit codes 0, 1, 2 with and without hits, missing definitions, and other errors; `clean_name` on non-text values; an empty plan selection; the ESR pattern against `mozilla-esr140`, `mozilla-release` and `mozilla-beta`. Tests, lint, demo and the window test (outside the sandbox) pass.
 
 ## Plan and milestones
 
