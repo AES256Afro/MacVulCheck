@@ -20,7 +20,7 @@ from mvs import __version__, fix_matrix, hardening, macutil, plural, report
 from mvs.cve_fetcher import DB_FILE, FIRST_YEAR, CveStore, FeedSync, MemoryStore, load_demo_cves
 from mvs.inventory import DEMO_INVENTORY, InventoryCollector, load_snapshot, os_label, save_snapshot
 from mvs.macutil import c
-from mvs.malware_scan import MalwareScanner
+from mvs.malware_scan import MalwareScanner, autostart_text
 from mvs.matcher import USER_PRODUCTS_FILE, Matcher, load_user_products, use_user_products
 from mvs.virus_scan import VirusScanner
 
@@ -228,8 +228,7 @@ def run_malware(args):
     result = scanner.run()
     real = [f for f in result['findings'] if f['severity'] != 'Info']
     s = result['stats']
-    say('  checked %d processes, %d autostart entries (%d of them launch agents and daemons), %d files' % (
-        s.get('processes', 0), s.get('autoruns', 0), s.get('launch_items', 0), s.get('files', 0)))
+    say('  checked %d processes, %s, %d files' % (s.get('processes', 0), autostart_text(s), s.get('files', 0)))
     say('  %s %s to review' % (c(len(real), 'red' if real else 'green'), 'lead' if len(real) == 1 else 'leads'))
     for f in real[:15]:
         say('    %s %s' % (c('%-8s' % f['severity'], sev_color(f['severity'])), f['title'][:110]))

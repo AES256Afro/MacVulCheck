@@ -1157,6 +1157,14 @@ class CommandLine(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, r'cannot read the inventory snapshot .*missing\.json'):
                 load_snapshot(os.path.join(folder, 'missing.json'))
 
+    def test_autostart_text(self):
+        from mvs.malware_scan import autostart_text
+        self.assertEqual(autostart_text({'autoruns': 24, 'launch_items': 24}),
+                         '24 autostart entries (all launch agents and daemons)')
+        self.assertEqual(autostart_text({'autoruns': 3, 'launch_items': 1}),
+                         '3 autostart entries (1 of them launch agents and daemons)')
+        self.assertEqual(autostart_text({}), 'no autostart entries')
+
     def test_old_cve_data_gets_a_note(self):
         import macvulnscan
         now = 1_800_000_000

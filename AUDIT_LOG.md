@@ -125,6 +125,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | new features | 8 | 0 | 0 | 0 | yes |
 | 3 | readability | 6 | 5 | 5 | 0 | no |
 | 3 | usability | 9 | 2 | 2 | 0 | no |
+| 3 | visual | 9 | 1 | 1 | 0 | no |
 
 ### Stage 1 details
 
@@ -548,6 +549,9 @@ Readability #6 (sixth independent review, 5 items, all fixed)
 Usability #9
 - In the Fix plan and Other findings lists only a double-click acted on a row. Return now does the same (copy the command, open the settings pane); README updated; the window test checks both bindings (fails on the old code).
 - The stale-data note from new features #7 told window users to "run without --no-network", an option the window does not show. It now says to tick "Download updates first" in the window or leave out `--no-network` on the command line.
+
+Visual #9
+- A full offline check of this Mac (kept out of the repo), read in the browser at desktop width. With the sweep 5 wording, a Mac whose autostart entries are all launch items read "24 autostart entries (24 of them launch agents and daemons)". One helper, `malware_scan.autostart_text`, now gives "24 autostart entries (all launch agents and daemons)", "3 autostart entries (1 of them ...)" or "no autostart entries" for the CLI and the report. Test `test_autostart_text`.
 
 ## Plan and milestones
 

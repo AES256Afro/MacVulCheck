@@ -3,7 +3,7 @@ import csv
 import json
 from html import escape as e
 
-from . import fix_matrix, hardening, plural, virus_scan
+from . import fix_matrix, hardening, malware_scan, plural, virus_scan
 
 SEVERITIES = ('Critical', 'High', 'Medium', 'Low', 'Unknown')
 
@@ -333,9 +333,9 @@ def _virus(virus):
 def _malware(malware):
     out = ['<h2 id="malware">Malware scan</h2>']
     s = malware['stats']
-    out.append('<p class="dim">Checked %d processes, %d autostart entries (%d of them launch agents and '
-               'daemons), %d files and %d signatures. A finding is a lead to check, not a verdict.</p>'
-               % (s.get('processes', 0), s.get('autoruns', 0), s.get('launch_items', 0),
+    out.append('<p class="dim">Checked %d processes, %s, %d files and %d signatures. A finding is a lead '
+               'to check, not a verdict.</p>'
+               % (s.get('processes', 0), malware_scan.autostart_text(s),
                   s.get('files', 0), s.get('signatures_checked', 0)))
     if not [f for f in malware['findings'] if f['severity'] != 'Info']:
         out.append('<div class="box"><p>No signs of malware in the places checked.</p></div>')
