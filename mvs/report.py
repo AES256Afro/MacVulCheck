@@ -365,11 +365,17 @@ def _coverage(vuln, inventory):
     other = [c for c in cov if c['status'] in ('not-comparable', 'no-version')]
     named = [c for c in cov if c['status'] == 'name-matched']
     nodata = [c for c in cov if c['status'] == 'no-data']
-    out = ['<h2 id="coverage">What was checked</h2>',
-           '<p>%d installed programs and macOS itself. %d are in the product map and were '
-           'compared version by version. %d more were matched by name. %d have no CVE records '
-           'under their name. %d cannot be compared by version.</p>'
-           % (len(inventory.get('software') or []), len(checked), len(named), len(nodata), len(other))]
+    parts = ['%s and macOS itself.' % plural(len(inventory.get('software') or []), 'installed program'),
+             '%d %s in the product map and compared version by version.' % (
+                 len(checked), 'is' if len(checked) == 1 else 'are')]
+    if named:
+        parts.append('%d more %s matched by name.' % (len(named), 'was' if len(named) == 1 else 'were'))
+    if nodata:
+        parts.append('%d %s no CVE records under %s name.' % (
+            len(nodata), 'has' if len(nodata) == 1 else 'have', 'its' if len(nodata) == 1 else 'their'))
+    if other:
+        parts.append('%d cannot be compared by version.' % len(other))
+    out = ['<h2 id="coverage">Coverage</h2>', '<p>%s</p>' % ' '.join(parts)]
     rows = ['<tr><td>%s</td><td class="n">%s</td><td class="n">%d</td><td class="n">%s</td></tr>' % (
         e(c['name']), e(c['version']), c['records'],
         '<b class="High">%d</b>' % c['affected'] if c['affected'] else '0') for c in checked + named]

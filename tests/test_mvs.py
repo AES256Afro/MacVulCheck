@@ -436,6 +436,16 @@ class FixPlan(unittest.TestCase):
         self.assertNotIn('never-shown', script)
         self.assertNotIn('\r', script)
 
+    def test_script_opens_software_update_once(self):
+        su = 'open "%s"' % fix_matrix.SOFTWARE_UPDATE_URL
+        plan = [{'product': name, 'installed_version': '1', 'cve_count': 2, 'worst_severity': 'High',
+                 'kev_count': 0, 'confidence': 'confirmed', 'method': 'softwareupdate', 'command': su, 'steps': []}
+                for name in ('macOS', 'Safari')]
+        script = fix_matrix.render_fix_script(plan)
+        self.assertEqual(script.count('\n' + su + '\n'), 1)
+        self.assertIn('Software Update is already opened above', script)
+        self.assertIn('2 CVEs, worst High', script)
+
 
 class Virus(unittest.TestCase):
     def test_remediator_log(self):

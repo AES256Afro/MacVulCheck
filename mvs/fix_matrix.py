@@ -10,6 +10,7 @@ plus a shell script that carries out the plan.
 """
 import re
 
+from . import plural
 from .versioncmp import compare_versions
 
 SEVERITY_RANK = {'Critical': 4, 'High': 3, 'Medium': 2, 'Low': 1}
@@ -206,8 +207,9 @@ def _fill_method(entry, first):
                      'Plan the move to that line.' % (entry['later_line_count'],
                                                       entry['later_line_version']))
     if entry['no_fixed_version_count']:
-        steps.append('%d CVE(s) have no exact fixed version on record: read their advisories.'
-                     % entry['no_fixed_version_count'])
+        n = entry['no_fixed_version_count']
+        steps.append('%s no exact fixed version on record: read %s.' % (
+            '1 CVE has' if n == 1 else '%d CVEs have' % n, 'its advisory' if n == 1 else 'their advisories'))
 
 
 # ------------------------------------------------------------ fix script ----
@@ -232,19 +234,25 @@ def render_fix_script(plan, hardening=(), generated=''):
         '',
         '# ---- Part 1: updates ----',
     ]
+    opened = set()
     for e in plan:
         if e['confidence'] == 'name':
             continue
         out.append('')
-        out.append(_comment('%s %s: %d CVE(s), worst %s%s' % (
-            e['product'], e['installed_version'], e['cve_count'], e['worst_severity'],
+        out.append(_comment('%s %s: %s, worst %s%s' % (
+            e['product'], e['installed_version'], plural(e['cve_count'], 'CVE'), e['worst_severity'],
             ', %d exploited in the wild' % e['kev_count'] if e['kev_count'] else '')))
         if e['method'] == 'brew':
             out.append('echo %s' % _quote('Updating ' + e['product']))
             out.append(e['command'])
         elif e['method'] in ('appstore', 'softwareupdate'):
-            out.append('echo %s' % _quote('Opening %s for %s' % (
-                'the App Store' if e['method'] == 'appstore' else 'Software Update', e['product'])))
+            where = 'the App Store' if e['method'] == 'appstore' else 'Software Update'
+            # macOS and Safari both update through Software Update: open it once.
+            if e['command'] in opened:
+                out.append(_comment('%s is already opened above; it updates this too.' % where))
+                continue
+            opened.add(e['command'])
+            out.append('echo %s' % _quote('Opening %s for %s' % (where, e['product'])))
             out.append(e['command'])
         else:
             out.append('# No Homebrew or App Store package for this one. Do it by hand:')

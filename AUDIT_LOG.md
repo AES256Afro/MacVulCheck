@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 1
-Current category / sweep: design #7
+Current category / sweep: design #8
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -41,6 +41,10 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 1 | quality of life | 6 | 1 | 1 | 0 | no |
 | 1 | function | 6 | 1 | 1 | 0 | no |
 | 1 | usability | 6 | 0 | 0 | 0 | yes |
+| 1 | design | 7 | 1 | 1 | 0 | no |
+| 1 | quality of life | 7 | 0 | 0 | 0 | yes |
+| 1 | function | 7 | 1 | 1 | 0 | no |
+| 1 | usability | 7 | 0 | 0 | 0 | yes |
 
 ### Stage 1 details
 
@@ -134,6 +138,16 @@ Function #6
 - Selecting a group row after a program kept the previous program's steps on screen and its buttons live, though they then did nothing. The detail resets and the buttons grey out (checked in a live window).
 
 Usability #6: clean (Explain with no model chosen is valid for LM Studio, which answers with its loaded model).
+
+Design #7 (report malware, settings, coverage and limits sections in dark mode)
+- The coverage paragraph read "1 have no CVE records under their name" and "0 more were matched by name", and its heading ("What was checked") did not match the nav link ("Coverage"). The sentence now agrees in number and leaves out zero counts; the heading is "Coverage".
+
+Quality of life #7: clean.
+
+Function #7
+- The fix script opened Software Update twice, once for macOS and once for Safari. It opens each updater once and notes the second product. Plural fixes in the script comments and the "no exact fixed version" step. Test `test_script_opens_software_update_once`.
+
+Usability #7: clean.
 
 ## Plan and milestones
 
