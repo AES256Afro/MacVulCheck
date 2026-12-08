@@ -7,6 +7,7 @@ import re
 from html import escape as e
 
 from . import fix_matrix, hardening, malware_scan, plural, virus_scan
+from .macutil import new_file
 
 SEVERITIES = ('Critical', 'High', 'Medium', 'Low', 'Unknown')
 
@@ -572,16 +573,6 @@ def since_last_text(change):
         return 'No change in open CVEs since the check of %s.' % change['previous']
     return 'Since the check of %s: %s, %d closed.' % (
         change['previous'], plural(change['new'], 'new open CVE'), change['closed'])
-
-
-def new_file(path, **kwargs):
-    """open(path, 'w') that replaces whatever is at path instead of writing through it.
-    A check run as root can write into a folder its user controls, where a link
-    planted under a report's name would otherwise make root overwrite its target."""
-    if os.path.lexists(path) and not os.path.isdir(path):
-        os.unlink(path)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0), 0o666)
-    return os.fdopen(fd, 'w', **kwargs)
 
 
 def write_html(path, result):

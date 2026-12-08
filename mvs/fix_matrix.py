@@ -10,7 +10,7 @@ plus a shell script that carries out the plan.
 """
 import re
 
-from . import SEVERITY_ORDER, plural
+from . import SEVERITY_ORDER, macutil, plural
 from .versioncmp import compare_versions, version_key
 
 _BREW_NAME = re.compile(r'[a-z0-9][a-z0-9.+@_\-/]*')
@@ -349,7 +349,6 @@ def render_fix_script(plan, hardening=(), generated=''):
 
 
 def write_fix_script(path, plan, hardening=(), generated=''):
-    from .report import new_file  # report imports this module
-    with new_file(path, encoding='utf-8', newline='\n') as f:
+    with macutil.new_file(path, encoding='utf-8', newline='\n') as f:
         f.write(render_fix_script(plan, hardening, generated))
     return path

@@ -148,6 +148,8 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 5 | code quality | 4 | 6 | 6 | 0 | no |
 | 5 | bugs | 5 | 4 | 4 | 0 | no |
 | 5 | security | 5 | 4 | 4 | 0 | no |
+| 5 | code quality | 5 | 6 | 6 | 0 | no |
+| 5 | security | 6 | 4 | 4 | 0 | no |
 
 ### Stage 1 details
 
@@ -675,6 +677,15 @@ Bugs #5, security #5 (independent reviews of the sweep 4 changes and the whole r
 - `strip_invisible` (sweep 4) joined words split by a tab or line break, so "Google\nChrome" no longer matched; a control character is now a space (bugs). Same test.
 - `ai.redact` missed cookies given to curl as `-b`/`--cookie` (bugs). In `test_redact_removes_credentials`.
 - Not changed: `parse_scutil_proxy` is quadratic, 0.7 s on its worst input, which is the output of `scutil --proxy`, not outside text. A ClamAV hit for a file whose name holds a line break can show a second, made-up path; it only changes what is shown and revealed in Finder.
+
+Code quality #5, security #6 (independent reviews; each new test fails on the old code; demo outputs and a real snapshot's offline result byte-identical; a full offline check of this Mac gives the same 712 CVE findings and 5 malware leads as before)
+- A named pipe stopped the scan for good: plain `open()` on a FIFO waits for a writer, and the scan opens files in /tmp and /Users/Shared (any user can make one there), launch agent folders, shell profiles, cron tables and app bundles. The test suite itself hung on one left in the temp folder. `macutil.open_regular` opens without blocking and refuses anything but a regular file (with a size limit where one fits); every read of a found file uses it (security).
+- A binary plist nested 5,000 levels deep raised RecursionError: as an app's Info.plist it ended the run with no report, as a launch agent it stopped the launch item check. RecursionError and MemoryError are plist errors now, and plists over 16 MB are skipped (security). Test `test_huge_or_planted_input`.
+- Files written through links under sudo: the CVE feed download, the snapshot, the schedule plist, the AI and window settings, the user products file and the iocs.json copy (which a dangling link would have created elsewhere) all use `macutil.new_file`, moved from report.py so fix_matrix needs no function-level import; the .command script too (security, code quality). In `test_report_files_replace_links`.
+- A gzip answer cut short passed as a shorter answer; `_body` checks the stream ended (code quality). In `test_answers_have_a_size_limit`.
+- `parse_range` and `parse_ranges` now cut the version text the same way, with the reason in one place; the malware comment says quadratic, not cubic; the model "too long" message is built once.
+- Tests: the OutsideInput class is gone; its tests sit in Hostile, Network and Reports, the think-tag checks in AiMisc and the name check in Inventory.
+- The README said file contents never leave the Mac; Explain on a shell profile, cron or hosts finding sends up to 300 characters of the flagged line. It says so now (security).
 
 ## Stage 4: midpoint review
 

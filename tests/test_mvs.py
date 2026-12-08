@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from mvs import (actions, ai, cve_fetcher, fix_matrix, hardening, macutil, malware_scan, matcher, netutil,  # noqa: E402
                  plural, report, virus_scan)
 from mvs.cve_fetcher import CveStore, FeedSync, MemoryStore, every_product_key, trim_cve  # noqa: E402
-from mvs.inventory import DEMO_INVENTORY, describe_os, parse_brew, parse_install_history, pick_receipts  # noqa: E402
+from mvs.inventory import DEMO_INVENTORY, describe_os, parse_brew, parse_install_history, pick_receipts, save_snapshot  # noqa: E402
 from mvs.matcher import Matcher, affected_status, parse_range  # noqa: E402
 from mvs.versioncmp import compare_versions, parse_cpe, version_in_range  # noqa: E402
 
@@ -69,22 +69,7 @@ def match(cves, inventory):
     return Matcher(MemoryStore(cves)).run(inventory)
 
 
-class OutsideInput(unittest.TestCase):
-    """Long, damaged or planted input from outside stays bounded and safe."""
-
-    def test_huge_or_odd_input_stays_fast(self):
-        started = time.time()
-        ai._strip_thinking('<think>' * 20000)
-        matcher.clean_name('App' + '-1' * 40000 + '!')
-        self.assertLess(time.time() - started, 1)
-        self.assertEqual(ai._strip_thinking('r</think>ans<think>x</think> end'), 'ans end')
-        self.assertEqual(ai._strip_thinking('ok<think>unfinished'), 'ok')
-        self.assertEqual(macutil.strip_invisible('Google\nChrome\u200e'), 'Google Chrome')
-        # A damaged feed with an element that never ends stops instead of growing without limit.
-        with mock.patch.object(cve_fetcher, '_MAX_ELEMENT', 1000):
-            with self.assertRaises(ValueError):
-                list(cve_fetcher.iter_feed_items(['{"vulnerabilities": [{"a": "'] + ['x' * 500] * 5))
-
+class Network(unittest.TestCase):
     def test_answers_have_a_size_limit(self):
         import gzip
 
@@ -100,25 +85,9 @@ class OutsideInput(unittest.TestCase):
         with self.assertRaises(OSError):
             netutil._body(Answer(b'x' * 10, {'Content-Encoding': 'gzip'}), 'https://api.osv.dev/x')
         self.assertEqual(netutil._body(Answer(gzip.compress(b'{}'), {'Content-Encoding': 'gzip'}), 'https://h/'), b'{}')
+        with self.assertRaises(OSError):  # a gzip stream cut short
+            netutil._body(Answer(gzip.compress(b'{"a": 1}' * 100)[:-12], {'Content-Encoding': 'gzip'}), 'https://h/')
 
-    def test_report_files_replace_links(self):
-        with tempfile.TemporaryDirectory() as folder:
-            victim = os.path.join(folder, 'victim')
-            with open(victim, 'w') as f:
-                f.write('keep')
-            for name, write in (('r.html', lambda p: report.write_html(p, {'meta': {}})),
-                                ('r.json', lambda p: report.write_json(p, {})),
-                                ('r.csv', lambda p: report.write_csv(p, {})),
-                                ('r.sh', lambda p: fix_matrix.write_fix_script(p, []))):
-                path = os.path.join(folder, name)
-                os.symlink(victim, path)
-                write(path)
-                self.assertFalse(os.path.islink(path))
-            with open(victim) as f:
-                self.assertEqual(f.read(), 'keep')
-
-
-class Network(unittest.TestCase):
     def test_dropped_connection_is_an_oserror(self):
         srv = socket.socket()
         srv.bind(('127.0.0.1', 0))
@@ -632,6 +601,9 @@ class MacosMatching(unittest.TestCase):
 
 
 class Inventory(unittest.TestCase):
+    def test_control_characters_in_names(self):
+        self.assertEqual(macutil.strip_invisible('Google\nChrome\u200e'), 'Google Chrome')
+
     def test_brew(self):
         data = {'formulae': [{'name': 'git', 'installed': [{'version': '2.50.1_1'}], 'outdated': True,
                               'versions': {'stable': '2.51.0'}}],
@@ -1070,6 +1042,23 @@ class Hardening(unittest.TestCase):
 
 
 class Reports(unittest.TestCase):
+    def test_report_files_replace_links(self):
+        with tempfile.TemporaryDirectory() as folder:
+            victim = os.path.join(folder, 'victim')
+            with open(victim, 'w') as f:
+                f.write('keep')
+            for name, write in (('r.html', lambda p: report.write_html(p, {'meta': {}})),
+                                ('r.json', lambda p: report.write_json(p, {})),
+                                ('r.csv', lambda p: report.write_csv(p, {})),
+                                ('r.sh', lambda p: fix_matrix.write_fix_script(p, [])),
+                                ('snap.json', lambda p: save_snapshot({}, p))):
+                path = os.path.join(folder, name)
+                os.symlink(victim, path)
+                write(path)
+                self.assertFalse(os.path.islink(path))
+            with open(victim) as f:
+                self.assertEqual(f.read(), 'keep')
+
     def test_plural(self):
         self.assertEqual(plural(1, 'product'), '1 product')
         self.assertEqual(plural(0, 'product'), '0 products')
@@ -1125,6 +1114,37 @@ class ClamAV(unittest.TestCase):
 
 
 class Hostile(unittest.TestCase):
+    def test_huge_or_planted_input(self):
+        started = time.time()
+        ai._strip_thinking('<think>' * 20000)
+        matcher.clean_name('App' + '-1' * 40000 + '!')
+        self.assertLess(time.time() - started, 1)
+        # A damaged feed with an element that never ends stops instead of growing without limit.
+        with mock.patch.object(cve_fetcher, '_MAX_ELEMENT', 1000):
+            with self.assertRaises(ValueError):
+                list(cve_fetcher.iter_feed_items(['{"vulnerabilities": [{"a": "'] + ['x' * 500] * 5))
+        # A binary plist nested thousands of levels deep (any app's Info.plist can be one).
+        n = 5000
+        objects = [b'\xa1' + (i + 1).to_bytes(2, 'big') for i in range(n - 1)] + [b'\xa0']
+        offsets, body = [], b'bplist00'
+        for o in objects:
+            offsets.append(len(body))
+            body += o
+        table = len(body)
+        body += b''.join(x.to_bytes(2, 'big') for x in offsets)
+        body += b'\0' * 6 + bytes([2, 2]) + n.to_bytes(8, 'big') + (0).to_bytes(8, 'big') + table.to_bytes(8, 'big')
+        with tempfile.TemporaryDirectory() as folder:
+            deep = os.path.join(folder, 'Info.plist')
+            with open(deep, 'wb') as f:
+                f.write(body)
+            self.assertEqual(macutil.read_plist(deep), {})
+            # A named pipe where the scan reads (any user can make one in /tmp) must not block it.
+            fifo = os.path.join(folder, 'x.pdf')
+            os.mkfifo(fifo)
+            self.assertFalse(malware_scan.is_macho(fifo))
+            self.assertEqual(malware_scan.sha256_file(fifo), '')
+            self.assertEqual(macutil.read_plist(fifo), {})
+
     def test_bad_ioc_file_does_not_stop_the_scan(self):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, 'iocs.json')
@@ -1906,6 +1926,10 @@ class AiMapping(unittest.TestCase):
 
 
 class AiMisc(unittest.TestCase):
+    def test_think_tags(self):
+        self.assertEqual(ai._strip_thinking('r</think>ans<think>x</think> end'), 'ans end')
+        self.assertEqual(ai._strip_thinking('ok<think>unfinished'), 'ok')
+
     def test_key_reference(self):
         with self.assertRaises(OSError):
             ai.unprotect_key('plain-text-key')

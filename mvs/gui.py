@@ -80,7 +80,7 @@ def save_choices(data_dir, choices):
     # The VirusTotal key is not kept: it is a secret and the environment can supply it.
     try:
         os.makedirs(data_dir, exist_ok=True)
-        with open(os.path.join(data_dir, WINDOW_SETTINGS), 'w', encoding='utf-8') as f:
+        with macutil.new_file(os.path.join(data_dir, WINDOW_SETTINGS), encoding='utf-8') as f:
             json.dump(choices, f, indent=1)
     except OSError:
         pass

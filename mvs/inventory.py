@@ -117,8 +117,8 @@ def firefox_channel(app_path):
     """'esr' for Firefox ESR, which installs under the same name as Firefox."""
     resources = os.path.join(app_path, 'Contents', 'Resources')
     try:
-        with open(os.path.join(resources, 'defaults', 'pref', 'channel-prefs.js'),
-                  'r', encoding='utf-8', errors='replace') as f:
+        with macutil.open_regular(os.path.join(resources, 'defaults', 'pref', 'channel-prefs.js'),
+                                  binary=False, encoding='utf-8', errors='replace') as f:
             m = re.search(r'app\.update\.channel"\s*,\s*"([^"]+)"', f.read())
         if m:
             return m.group(1)
@@ -127,7 +127,8 @@ def firefox_channel(app_path):
     # Newer builds keep the channel inside a framework binary; application.ini
     # names the source tree instead: releases/mozilla-esr140.
     try:
-        with open(os.path.join(resources, 'application.ini'), 'r', encoding='utf-8', errors='replace') as f:
+        with macutil.open_regular(os.path.join(resources, 'application.ini'), binary=False, encoding='utf-8',
+                                  errors='replace') as f:
             m = re.search(r'^SourceRepository=.*/mozilla-(esr|release|beta)\d*\s*$', f.read(), re.M)
     except OSError:
         return ''
@@ -323,7 +324,7 @@ def parse_install_history(entries):
 def save_snapshot(inventory, path):
     d = os.path.dirname(os.path.abspath(path))
     os.makedirs(d, exist_ok=True)
-    with open(path, 'w', encoding='utf-8') as f:
+    with macutil.new_file(path, encoding='utf-8') as f:
         json.dump(inventory, f, indent=2)
 
 

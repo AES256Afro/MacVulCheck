@@ -120,7 +120,7 @@ def schedule_job(args):
 
 def write_schedule(args):
     path = os.path.abspath(args.schedule_plist)
-    with open(path, 'wb') as f:
+    with macutil.new_file(path, binary=True) as f:
         plistlib.dump(schedule_job(args), f)
     say('Wrote %s' % path)
     say('It runs the check every Monday at 09:00 and writes reports to %s.' % os.path.abspath(args.out))

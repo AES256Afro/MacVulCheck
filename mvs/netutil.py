@@ -8,7 +8,7 @@ import urllib.parse
 import urllib.request
 import zlib
 
-from . import __version__
+from . import __version__, macutil
 
 UA = 'MacVulCheck/' + __version__
 
@@ -100,22 +100,24 @@ def _cut_short_as_oserror(call, *args, **kwargs):
 
 def _body(r, url):
     """The whole answer, unpacked, at most MAX_BODY bytes."""
-    too_big = OSError('the answer from %s is larger than %d MB' % (urllib.parse.urlsplit(url).hostname,
-                                                                 MAX_BODY >> 20))
+    host = urllib.parse.urlsplit(url).hostname
     body = _cut_short_as_oserror(r.read, MAX_BODY + 1)
     if len(body) > MAX_BODY:
-        raise too_big
+        raise OSError('the answer from %s is larger than %d MB' % (host, MAX_BODY >> 20))
     length = r.headers.get('Content-Length') or ''
     # read(n) returns what came when the connection closes early; read() would raise.
     if length.isdigit() and len(body) < int(length):
         raise OSError('the connection closed before the whole answer arrived')
     if (r.headers.get('Content-Encoding') or '').lower() == 'gzip':
+        unpack = zlib.decompressobj(16 + zlib.MAX_WBITS)
         try:
-            body = zlib.decompressobj(16 + zlib.MAX_WBITS).decompress(body, MAX_BODY + 1)
+            body = unpack.decompress(body, MAX_BODY + 1)
         except zlib.error as e:
-            raise OSError('the answer from %s is damaged (%s)' % (urllib.parse.urlsplit(url).hostname, e)) from e
+            raise OSError('the answer from %s is damaged (%s)' % (host, e)) from e
         if len(body) > MAX_BODY:
-            raise too_big
+            raise OSError('the answer from %s is larger than %d MB' % (host, MAX_BODY >> 20))
+        if not unpack.eof:
+            raise OSError('the connection closed before the whole answer arrived')
     return body
 
 
@@ -148,7 +150,7 @@ def http_get_text(url, params=None, headers=None, timeout=60):
 
 def http_download(url, dest, timeout=120, progress=None):
     """Stream a URL to a file. `progress(done_bytes, total_bytes)` is optional."""
-    with _open(url, None, None, timeout) as r, open(dest, 'wb') as f:
+    with _open(url, None, None, timeout) as r, macutil.new_file(dest, binary=True) as f:
         total = int(r.headers.get('Content-Length') or 0)
         done = 0
         while True:

@@ -21,6 +21,7 @@ import re
 from datetime import datetime, timedelta
 from functools import lru_cache
 
+from . import macutil
 from .cve_fetcher import NVD_CVE_URL, every_product_key, key_in, name_key, norm
 from .versioncmp import compare_versions, parse_cpe as _parse_cpe, version_in_range
 
@@ -365,7 +366,7 @@ def save_user_product(path, entry):
     products = [p for p in load_user_products(path) if p.get('match') != entry['match']]
     products.append(entry)
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    with open(path, 'w', encoding='utf-8') as f:
+    with macutil.new_file(path, encoding='utf-8') as f:
         json.dump({'products': products}, f, indent=1)
 
 
@@ -531,13 +532,19 @@ def _nums(version):
     return [int(n) for n in re.findall(r'\d+', version or '')]
 
 
+def _version_text(v):
+    # Real version texts are short; the fix-pack search in parse_ranges is quadratic
+    # on a long run of version characters.
+    return (v.get('v') or '').strip()[:200]
+
+
 def parse_range(v):
     """One vendor version entry as a range dict, or None when not comparable.
 
     Keys: lo, lo_incl, hi, hi_incl (None = unbounded), prefix (a "140.*"
     upper bound), same_major (see below), status.
     """
-    ver = (v.get('v') or '').strip()
+    ver = _version_text(v)
     r = {'lo': None, 'lo_incl': True, 'hi': None, 'hi_incl': False, 'prefix': None,
          'same_major': False, 'status': v.get('status') or 'affected'}
     top = v.get('lt') if v.get('lt') is not None else v.get('le')
@@ -602,7 +609,7 @@ def parse_range(v):
 
 def parse_ranges(v):
     """Like parse_range, as a list: "<4.4.18, <5.2.9, <6.0.7" is one fix per line."""
-    text = (v.get('v') or '').strip()[:200]  # a version text, short in real records
+    text = _version_text(v)
     comps = _COMPARATOR.findall(text)
     uppers = [(op, num) for op, num in comps if op in ('<', '<=')]
     # "<12.0.2 FP6" names a fix pack the bound would lose, so it is not split.

@@ -155,8 +155,7 @@ def run_in_terminal(title, steps):
     # or swapped by another user before Terminal runs the script (often with sudo).
     folder = tempfile.mkdtemp(prefix='MacVulCheck-')
     path = os.path.join(folder, 'fix-%s.command' % datetime.now().strftime('%Y%m%d-%H%M%S'))
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, stat.S_IRWXU)
-    with os.fdopen(fd, 'w', encoding='utf-8') as f:
+    with macutil.new_file(path, perms=stat.S_IRWXU, encoding='utf-8') as f:
         f.write(shell_script(title, steps))
     return _open(['-a', 'Terminal', path])
 

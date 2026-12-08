@@ -224,8 +224,11 @@ class OpenAIStyleClient:
     def _read_all(self, response):
         body = response.read(MAX_ANSWER + 1)
         if len(body) > MAX_ANSWER:
-            raise ModelError('%s sent more than %d MB.' % (self.base, MAX_ANSWER >> 20))
+            raise self._too_long()
         return body
+
+    def _too_long(self):
+        return ModelError('%s sent more than %d MB.' % (self.base, MAX_ANSWER >> 20))
 
     def _read_stream(self, response):
         """The joined answer text of a server-sent-events chat response."""
@@ -248,9 +251,9 @@ class OpenAIStyleClient:
                 delta = choice.get('delta') or {}
                 if delta.get('content'):
                     parts.append(delta['content'])
-                    size += len(delta['content'])
+                    size += len(delta['content'])  # characters here, bytes in _read_all
                     if size > MAX_ANSWER:
-                        raise ModelError('%s sent more than %d MB.' % (self.base, MAX_ANSWER >> 20))
+                        raise self._too_long()
                 elif delta.get('reasoning_content') or delta.get('reasoning'):
                     thinking += 1
             if self.progress and time.time() - last >= 1:
@@ -437,7 +440,7 @@ def load_settings(data_dir):
 
 def save_settings(data_dir, settings):
     os.makedirs(data_dir, exist_ok=True)
-    with open(os.path.join(data_dir, SETTINGS_FILE), 'w', encoding='utf-8') as f:
+    with macutil.new_file(os.path.join(data_dir, SETTINGS_FILE), encoding='utf-8') as f:
         json.dump(settings, f, indent=1)
 
 

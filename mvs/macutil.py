@@ -2,6 +2,7 @@
 import json
 import os
 import shutil
+import stat
 import plistlib
 import xml.parsers.expat
 import re
@@ -32,9 +33,36 @@ def app_home():
         os.makedirs(os.path.dirname(iocs), exist_ok=True)
         bundled = os.path.join(getattr(sys, '_MEIPASS', ''), 'data', 'iocs.json')
         if os.path.exists(bundled):
-            with open(bundled, 'rb') as src, open(iocs, 'wb') as dst:
+            with open(bundled, 'rb') as src, new_file(iocs, binary=True) as dst:
                 dst.write(src.read())
     return home
+
+
+def new_file(path, binary=False, perms=0o666, **kwargs):
+    """open(path, 'w') that replaces whatever is at path instead of writing through it.
+    A check run as root (sudo) can write into a folder its user controls, where a
+    link planted under the file's name would otherwise make root overwrite its target."""
+    if os.path.lexists(path) and not os.path.isdir(path):
+        os.unlink(path)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0), perms)
+    return os.fdopen(fd, 'wb' if binary else 'w', **kwargs)
+
+
+def open_regular(path, binary=True, max_size=None, **kwargs):
+    """open(path) for reading that refuses anything but a regular file. Opening a
+    named pipe planted where the scan looks (any user can make one in /tmp or
+    /Users/Shared) would otherwise wait forever."""
+    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise OSError('%s is not a regular file' % path)
+        if max_size is not None and st.st_size > max_size:
+            raise OSError('%s is larger than %d bytes' % (path, max_size))
+    except OSError:
+        os.close(fd)
+        raise
+    return os.fdopen(fd, 'rb' if binary else 'r', **kwargs)
 
 
 def is_root():
@@ -125,16 +153,20 @@ def run_json(args, timeout=120):
         return None
 
 
-_PLIST_ERRORS = (OSError, plistlib.InvalidFileException, xml.parsers.expat.ExpatError, ValueError, TypeError,
-                 AttributeError, OverflowError)
+# RecursionError: a binary plist nested thousands of levels deep, which any app or
+# launch agent file can be.
+PLIST_ERRORS = (OSError, plistlib.InvalidFileException, xml.parsers.expat.ExpatError, ValueError, TypeError,
+                AttributeError, OverflowError, RecursionError, MemoryError)
+# Real Info.plist and launchd files are KB.
+PLIST_MAX = 16 << 20
 
 
 def _load_plist(path, kind):
     try:
-        with open(path, 'rb') as f:
+        with open_regular(path, max_size=PLIST_MAX) as f:
             data = plistlib.load(f)
         return data if isinstance(data, kind) else kind()
-    except _PLIST_ERRORS:
+    except PLIST_ERRORS:
         return kind()
 
 
