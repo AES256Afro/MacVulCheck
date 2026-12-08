@@ -111,7 +111,9 @@ def first_steps(result, limit=8):
             what = 'Update %s%s: closes %d CVE(s)%s' % (
                 p['product'], ' to ' + p['target_version'] if p['target_version'] else '',
                 p['cve_count'], ', %d exploited in real attacks' % p['kev_count'] if p['kev_count'] else '')
-            steps.append((p['worst_severity'], what, p['command'] or (p['steps'] or [''])[0]))
+            # A brew command can be pasted; the others only open an updater, so say it in words.
+            how = p['command'] if p.get('method') == 'brew' else (p['steps'] or [p['command']])[0]
+            steps.append((p['worst_severity'], what, how))
     for h in result.get('hardening') or []:
         if h['status'] == 'fail' and h['severity'] in ('Critical', 'High') and len(steps) < limit:
             steps.append((h['severity'], '%s (now: %s)' % (h['title'], h['current']),
@@ -353,7 +355,7 @@ def _hardening(items):
                     '<td><b>%s</b><br><span class="dim">%s</span></td><td>%s</td><td>%s</td></tr>' % (
                         h['status'], labels[h['status']], _tag(h['severity']) if h['status'] != 'pass' else '',
                         e(h['title']), e(h['why']), e(h['current']), how))
-    out.append(_table(['Status', 'Weight', 'Check', 'Now', 'How to change'], rows))
+    out.append(_table(['Status', 'Severity', 'Check', 'Now', 'How to change'], rows))
     return ''.join(out)
 
 
@@ -405,8 +407,9 @@ def render_html(result):
     vuln = result.get('vulnerabilities')
     nav = [('#summary', 'Summary')]
     body = ['<h1>MacVulCheck report</h1>',
-            '<p class="dim">%s, %s. Generated %s%s.%s</p>' % (
+            '<p class="dim">%s, %s. Generated %s by MacVulCheck %s%s.%s</p>' % (
                 e(meta.get('host') or ''), e(meta.get('os_label') or ''), e(meta.get('generated') or ''),
+                e(meta.get('version') or ''),
                 ' in %d s' % meta['elapsed'] if meta.get('elapsed') else '',
                 ' <b>%s</b>' % e(meta['mode_note']) if meta.get('mode_note') else ''),
             '<div id="summary">%s</div>' % _summary(result)]

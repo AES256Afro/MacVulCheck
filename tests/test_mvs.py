@@ -985,6 +985,15 @@ class Window(unittest.TestCase):
     def test_parts_not_run_are_left_out(self):
         self.assertEqual(gui.summarize({'vulnerabilities': None, 'virus': None}), {})
 
+    def test_choices_round_trip(self):
+        folder = tempfile.mkdtemp()
+        self.assertEqual(gui.load_choices(folder), {})
+        gui.save_choices(folder, {'parts': {'virus': False}, 'scan': 'quick', 'update_db': False})
+        self.assertEqual(gui.load_choices(folder)['scan'], 'quick')
+        with open(os.path.join(folder, gui.WINDOW_SETTINGS), 'w') as f:
+            f.write('[1, 2]')
+        self.assertEqual(gui.load_choices(folder), {})
+
     def test_findings_rows(self):
         rows = gui.findings_rows(self.RESULT)
         self.assertEqual([r[0] for r in rows], ['Critical', 'High', 'Medium', 'Low'])

@@ -52,6 +52,29 @@ def database_status():
     return count, datetime.fromtimestamp(last).strftime('%Y-%m-%d %H:%M') if last else ''
 
 
+WINDOW_SETTINGS = 'window_settings.json'
+
+
+def load_choices(data_dir):
+    """The options picked last time (parts, scan, download), or {}."""
+    try:
+        with open(os.path.join(data_dir, WINDOW_SETTINGS), 'r', encoding='utf-8') as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def save_choices(data_dir, choices):
+    # The VirusTotal key is not kept: it is a secret and the environment can supply it.
+    try:
+        os.makedirs(data_dir, exist_ok=True)
+        with open(os.path.join(data_dir, WINDOW_SETTINGS), 'w', encoding='utf-8') as f:
+            json.dump(choices, f, indent=1)
+    except OSError:
+        pass
+
+
 def latest_report():
     """The newest JSON report in the reports folder, or None."""
     files = sorted(glob.glob(os.path.join(REPORTS, 'report-*.json')))
@@ -153,6 +176,7 @@ class App:
         style.configure('Run.TButton', font=(UI_FONT, 14, 'bold'), padding=(10, 8))
         style.configure('Treeview', rowheight=24)
         self._build()
+        self._restore_choices(load_choices(DATA))
         root.protocol('WM_DELETE_WINDOW', self.on_close)
         self._bind_keys()
         self.refresh_database_label()
@@ -262,6 +286,22 @@ class App:
         self.demo_button = ttk.Button(left, text='Try it on sample data', command=self.run_demo)
         self.demo_button.pack(fill='x')
 
+    def choices(self):
+        return {'parts': {k: bool(v.get()) for k, v in self.parts.items()}, 'scan': self.scan.get(),
+                'scan_path': self.scan_path.get(), 'update_db': bool(self.update_db.get())}
+
+    def _restore_choices(self, saved):
+        for key, value in (saved.get('parts') or {}).items():
+            if key in self.parts and isinstance(value, bool):
+                self.parts[key].set(value)
+        if saved.get('scan') in ('', 'quick', 'full', 'custom'):
+            self.scan.set(saved['scan'])
+        if isinstance(saved.get('scan_path'), str) and saved['scan_path']:
+            self.scan_path.set(saved['scan_path'])
+        if isinstance(saved.get('update_db'), bool):
+            self.update_db.set(saved['update_db'])
+        self._scan_changed()
+
     def _scan_changed(self):
         state = 'normal' if self.scan.get() == 'custom' and not self.running else 'disabled'
         self.scan_entry.configure(state=state)
@@ -271,7 +311,9 @@ class App:
         tab = ttk.Frame(self.tabs, padding=12)
         self.tabs.add(tab, text='Summary')
         self.heading = tk.StringVar()
-        ttk.Label(tab, textvariable=self.heading, style='Dim.TLabel').pack(anchor='w')
+        heading = ttk.Label(tab, textvariable=self.heading, style='Dim.TLabel', justify='left')
+        heading.pack(anchor='w', fill='x')
+        heading.bind('<Configure>', lambda e: heading.configure(wraplength=max(e.width - 4, 200)))
         cards = ttk.Frame(tab)
         cards.pack(fill='x', pady=(8, 10))
         self.cards = {}
@@ -339,18 +381,22 @@ class App:
         self.tabs.add(tab, text='Fix plan')
         ttk.Label(tab, text='One update usually closes many CVEs. Select a program to see how to update it.',
                   style='Dim.TLabel').pack(anchor='w', pady=(0, 6))
-        self.plan_tree = self._tree(tab, [('product', 'Program', 300, True), ('installed', 'Installed', 110, False),
-                                          ('target', 'Update to', 140, False), ('cves', 'CVEs', 60, False),
-                                          ('worst', 'Worst', 80, False), ('kev', 'Exploited', 80, False)],
+        # Fixed columns sum to 370 so all six fit the narrowest window (960 wide).
+        self.plan_tree = self._tree(tab, [('product', 'Program', 180, True), ('installed', 'Installed', 90, False),
+                                          ('target', 'Update to', 110, False), ('cves', 'CVEs', 50, False),
+                                          ('worst', 'Worst', 70, False), ('kev', 'Exploited', 70, False)],
                                     height=7, expand=False)
         self.plan_tree.tag_configure('group', font=(UI_FONT, 13, 'bold'), background='#eef1f5',
                                      foreground='#1f2937')
 
         detail = ttk.Frame(tab)
         detail.pack(fill='x', pady=(6, 0))
-        self.plan_detail = tk.Text(detail, width=1, height=4, wrap='word', relief='flat', padx=8, pady=6, font=FONT,
+        self.plan_detail = tk.Text(detail, width=1, height=5, wrap='word', relief='flat', padx=8, pady=6, font=FONT,
                                    background='#f6f7f9', foreground=INK, borderwidth=0)
         self.plan_detail.pack(side='left', fill='x', expand=True)
+        detail_scroll = ttk.Scrollbar(detail, command=self.plan_detail.yview)
+        self.plan_detail.configure(yscrollcommand=detail_scroll.set)
+        detail_scroll.pack(side='left', fill='y')
         self.plan_detail.configure(state='disabled')
         side = ttk.Frame(detail)
         side.pack(side='left', padx=(8, 0), anchor='n')
@@ -369,6 +415,9 @@ class App:
         self.plan_tree.bind('<Double-1>', self.copy_plan_command)
         self.plan_rows = {}
 
+        # Packed from the bottom first, so a short window squeezes the Commands list, not this box.
+        combined = ttk.LabelFrame(tab, text='Update everything Homebrew can, in one command', padding=(10, 6))
+        combined.pack(side='bottom', fill='x', pady=(8, 0))
         ttk.Label(tab, text='Commands', style='CardTitle.TLabel').pack(anchor='w', pady=(8, 2))
         holder = ttk.Frame(tab)
         holder.pack(fill='both', expand=True)
@@ -386,11 +435,9 @@ class App:
         self.cmd_canvas.bind('<MouseWheel>', self._wheel)
         self.cmd_list.bind('<MouseWheel>', self._wheel)
 
-        combined = ttk.LabelFrame(tab, text='Update everything Homebrew can, in one command', padding=(10, 6))
-        combined.pack(fill='x', pady=(8, 0))
         row = ttk.Frame(combined)
         row.pack(fill='x')
-        self.all_text = tk.Text(row, width=1, height=3, wrap='char', relief='flat', padx=6, pady=4,
+        self.all_text = tk.Text(row, width=1, height=2, wrap='char', relief='flat', padx=6, pady=4,
                                 font=(MONO_FONT, 12), background='#f6f7f9', foreground=INK, borderwidth=0)
         self.all_text.pack(side='left', fill='x', expand=True)
         self.all_text.configure(state='disabled')
@@ -502,6 +549,7 @@ class App:
             argv.append('--no-network')
         if self.vt_key.get().strip():
             argv += ['--vt-key', self.vt_key.get().strip()]
+        save_choices(DATA, self.choices())
         self.start(argv)
 
     def run_demo(self):
@@ -615,8 +663,13 @@ class App:
                     '    ' + p['product'], p['installed_version'], p['target_version'] or 'current release',
                     p['cve_count'], p['worst_severity'], p['kev_count'] or ''))
                 self.plan_rows[iid] = p
-        self._set_text(self.plan_detail, [('Select a program above.' if self.plan_rows
-                                           else 'No known vulnerabilities in the installed versions.', None)])
+        if self.plan_rows:
+            empty = 'Select a program above.'
+        elif result.get('vulnerabilities') is None:
+            empty = 'Software vulnerabilities were not checked in this run.'
+        else:
+            empty = 'No known vulnerabilities in the installed versions.'
+        self._set_text(self.plan_detail, [(empty, None)])
         for b in (self.copy_one_button, self.run_one_button, self.open_one_button, self.explain_plan_button):
             b.configure(state='disabled')
         self.open_one_button.configure(text='Open')
@@ -787,7 +840,7 @@ class App:
                 if not p.get('command') or p.get('confidence') == 'name':
                     continue
                 name = tk.Label(self.cmd_list, text=p['product'], anchor='w', background='#ffffff',
-                                foreground=INK, font=FONT, width=20)
+                                foreground=INK, font=FONT, width=14)
                 name.grid(row=row, column=0, sticky='w', padx=(8, 6), pady=3)
                 var = tk.StringVar(value=p['command'])
                 entry = ttk.Entry(self.cmd_list, textvariable=var, state='readonly', font=(MONO_FONT, 12))
@@ -844,6 +897,7 @@ class App:
                                'started keeps running in the background.'):
             return
         self.ai.save_settings()
+        save_choices(DATA, self.choices())
         self.root.destroy()
 
 

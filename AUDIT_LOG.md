@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 1
-Current category / sweep: design #2
+Current category / sweep: design #3
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -21,6 +21,10 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 1 | quality of life | 1 | 3 | 3 | 0 | no |
 | 1 | function | 1 | 5 | 5 | 0 | no |
 | 1 | usability | 1 | 2 | 2 | 0 | no |
+| 1 | design | 2 | 5 | 5 | 0 | no |
+| 1 | quality of life | 2 | 1 | 1 | 0 | no |
+| 1 | function | 2 | 2 | 2 | 0 | no |
+| 1 | usability | 2 | 1 | 1 | 0 | no |
 
 ### Stage 1 details
 
@@ -44,6 +48,23 @@ Function #1
 Usability #1
 - Tab names gave no hint of how much was found. Fix plan and Other findings now show their counts.
 - With no CVE database and "Download updates first" off, a check ran and silently skipped CVEs. The window now asks first.
+
+Design #2 (checked on screen with the demo run, window captured by `scripts/screenshots.py` into a scratch folder)
+- The Fix plan table's six fixed columns were wider than the tab, so "Exploited" was off screen. Narrowed them to fit a 960-wide window.
+- The step box under the Fix plan cut its text off with no way to scroll. Added a scrollbar and one more line.
+- The "Update everything Homebrew can" box was clipped at the bottom of the tab because it was packed after the expanding Commands list. It is now packed from the bottom so the list shrinks instead; the command box is two lines.
+- The Summary heading ("sample Mac, macOS ... Demo run on sample data ...") ran off the right edge. It now wraps.
+- The HTML report did not say which MacVulCheck version wrote it. The header line now does.
+
+Quality of life #2
+- The window forgot the chosen parts, scan type, scan folder and download setting at every launch. They are saved to `data/window_settings.json` (gitignored) on Run and on close; the VirusTotal key is not stored. Test: `test_choices_round_trip`.
+
+Function #2
+- With the CVE part switched off, the Fix plan said "No known vulnerabilities in the installed versions." It now says the part was not checked.
+- "Do these first" (window and report) gave `open "x-apple.systempreferences:..."` as the how-to for macOS and Safari. Entries that are not Homebrew now show their first step in words.
+
+Usability #2
+- The settings table in the report headed its severity column "Weight". Renamed to "Severity".
 
 ## Plan and milestones
 

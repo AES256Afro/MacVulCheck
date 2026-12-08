@@ -6,6 +6,7 @@ data/feeds/
 build/
 dist/
 data/ai_settings.json
+data/window_settings.json
 data/user_products.json
 .DS_Store
 .claude/
