@@ -217,3 +217,7 @@ tests/test_mvs.py     tests
 scripts/build_app.sh    universal2 release build and zip
 scripts/screenshots.py  regenerates docs/screenshots from the demo run
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
