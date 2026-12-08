@@ -1,7 +1,7 @@
 # Audit Log
 
 Current stage: 1
-Current category / sweep: design #8
+Current category / sweep: design #9
 
 Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes macvulnscan.py mvs tests scripts`, and `python3 macvulnscan.py --demo` (the project has no separate build step for source runs; `scripts/build_app.sh` makes the release app).
 
@@ -45,6 +45,10 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 1 | quality of life | 7 | 0 | 0 | 0 | yes |
 | 1 | function | 7 | 1 | 1 | 0 | no |
 | 1 | usability | 7 | 0 | 0 | 0 | yes |
+| 1 | design | 8 | 3 | 3 | 0 | no |
+| 1 | quality of life | 8 | 0 | 0 | 0 | yes |
+| 1 | function | 8 | 3 | 3 | 0 | no |
+| 1 | usability | 8 | 1 | 1 | 0 | no |
 
 ### Stage 1 details
 
@@ -148,6 +152,21 @@ Function #7
 - The fix script opened Software Update twice, once for macOS and once for Safari. It opens each updater once and notes the second product. Plural fixes in the script comments and the "no exact fixed version" step. Test `test_script_opens_software_update_once`.
 
 Usability #7: clean.
+
+Design #8 (report fix matrix and virus sections in light mode; a real offline check of this Mac, output kept in a temp folder)
+- The fix matrix filter box cut its own placeholder to "Filter: CVE, product, tex". It has a minimum width now.
+- The "565 shown" count sat higher than the filter controls. The tool row centres its items.
+- The command-line plan list printed "1 CVEs". It uses the plural helper.
+
+Quality of life #8: clean.
+
+Function #8
+- Inside a sandboxed shell `codesign --verify` rejects every file, `/bin/ls` included, and the malware scan reported 13 well-known launch agents as "tampered". The scan now verifies `/bin/ls` once; if that fails, a "modified" verdict counts as unknown and a note says signatures could not be checked. Run outside the sandbox the same Mac shows none of them. Tests `test_modified_signature_is_reported`, `test_broken_codesign_is_not_called_tampering`.
+- The tampered title read "runs an tampered program". Fixed to "a tampered".
+- `brew info` sent Homebrew analytics (and could auto-update) even under `--no-network`; the sandbox log showed a connection to analytics.brew.sh. Every child process now gets `HOMEBREW_NO_ANALYTICS`, `HOMEBREW_NO_AUTO_UPDATE` and `HOMEBREW_NO_ENV_HINTS`; the rerun made no such connection.
+
+Usability #8
+- The report's "no scan" line only gave command-line flags, though most people run the window. It now says to pick a ClamAV scan in the window, gives the brew command, and lists the flags second.
 
 ## Plan and milestones
 

@@ -61,6 +61,11 @@ def tool(name):
     return path if os.path.exists(path) else ''
 
 
+# "brew info" otherwise sends analytics and may update itself, which a check
+# (above all one run with --no-network) must not do.
+_ENV = dict(os.environ, HOMEBREW_NO_ANALYTICS='1', HOMEBREW_NO_AUTO_UPDATE='1', HOMEBREW_NO_ENV_HINTS='1')
+
+
 def run(args, timeout=60, input_bytes=None):
     """Run a program. Returns (ok, stdout_text, stderr_text); never raises."""
     if not args or not args[0]:
@@ -71,7 +76,7 @@ def run(args, timeout=60, input_bytes=None):
     try:
         p = subprocess.run([exe] + list(args[1:]), input=input_bytes,
                            stdin=None if input_bytes is not None else subprocess.DEVNULL,
-                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout, env=_ENV)
     except subprocess.TimeoutExpired:
         return False, '', '%s timed out after %ss' % (os.path.basename(exe), timeout)
     except OSError as e:

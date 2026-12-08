@@ -157,9 +157,9 @@ def run_vulnerabilities(args, inventory, notes):
         counts['Medium'], counts['Low'],
         c(', %d exploited in real attacks' % kev, 'red') if kev else ''))
     for p in [p for p in vuln['plan'] if p['confidence'] != 'name'][:12]:
-        say('    %s %-44s %3d CVEs  update to %s' % (
+        say('    %s %-44s %8s  update to %s' % (
             c('%-8s' % p['worst_severity'], sev_color(p['worst_severity'])),
-            ('%s %s' % (p['product'], p['installed_version']))[:44], p['cve_count'],
+            ('%s %s' % (p['product'], p['installed_version']))[:44], plural(p['cve_count'], 'CVE'),
             p['target_version'] or 'the current release'))
     if named:
         say(c('  %s by name only: see the report' % plural(len(named), 'more possible match', 'more possible matches'), 'gray'))

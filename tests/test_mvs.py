@@ -564,6 +564,31 @@ class Malware(unittest.TestCase):
         self.assertEqual((p['HTTPEnable'], p['HTTPProxy']), ('1', '10.0.0.5'))
 
 
+class Signatures(unittest.TestCase):
+    def verdict(self, control_ok):
+        def fake_run(args, timeout=60, input_bytes=None):
+            if args[1] == '-dv':
+                return True, '', 'Executable=/x\nAuthority=Developer ID Application: X'
+            if args[-1] == malware_scan.CODESIGN_CONTROL:
+                return control_ok, '', '' if control_ok else 'invalid signature (code or signature have been modified)'
+            return False, '', '/x: invalid signature (code or signature have been modified)'
+        saved = malware_scan.macutil.run
+        malware_scan.macutil.run = fake_run
+        malware_scan._CODESIGN_WORKS.clear()
+        try:
+            return malware_scan.code_signature('/x')
+        finally:
+            malware_scan.macutil.run = saved
+            malware_scan._CODESIGN_WORKS.clear()
+
+    def test_modified_signature_is_reported(self):
+        self.assertEqual(self.verdict(True), 'invalid')
+
+    def test_broken_codesign_is_not_called_tampering(self):
+        # Inside some sandboxes codesign rejects every file, Apple's own included.
+        self.assertEqual(self.verdict(False), 'unknown')
+
+
 class Hardening(unittest.TestCase):
     GOOD = {'sip': True, 'gatekeeper': True, 'filevault': True, 'filevault_text': 'FileVault is On.',
             'firewall': True, 'stealth': True, 'today': '2026-12-07',

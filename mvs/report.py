@@ -40,7 +40,7 @@ code{padding:1px 5px;word-break:break-word}pre{padding:8px 10px;white-space:pre-
 .kev{color:var(--crit);font-weight:700}
 ol.todo{margin:8px 0;padding-left:22px}ol.todo li{margin:6px 0}
 details{margin:6px 0}summary{cursor:pointer;color:var(--accent)}
-.tools{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0}.tools input{min-width:280px}
 input,select{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
 ul{margin:6px 0;padding-left:20px}
 .cmd{display:flex;gap:8px;align-items:flex-start;margin:6px 0}.cmd pre{flex:1;margin:0}
@@ -300,8 +300,9 @@ def _virus(virus):
             e(scan['engine']), e(scan['type']), ' of <code>%s</code>' % e(scan['path']) if scan.get('path') else '',
             e(scan['message']), scan.get('seconds') or 0))
     if not virus.get('scans'):
-        out.append('<p class="dim">No on-demand scan was run. With ClamAV installed, use <code>--scan quick</code>, '
-                   '<code>--scan full</code> or <code>--scan custom --scan-path FOLDER</code>.</p>')
+        out.append('<p class="dim">No ClamAV scan was run. With ClamAV installed (<code>brew install clamav</code>), '
+                   'pick one under "ClamAV scan" in the window, or pass <code>--scan quick</code>, '
+                   '<code>--scan full</code> or <code>--scan-path FOLDER</code> on the command line.</p>')
     for f in virus.get('findings') or []:
         out.append('<div class="box"><p>%s <b>%s</b></p><p>%s</p><p class="dim">%s</p></div>'
                    % (_tag(f['severity']), e(f['title']), e(f['detail']), e(f['fix'])))
