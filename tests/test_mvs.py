@@ -4,6 +4,7 @@
 """
 import gzip
 import hashlib
+import http.client
 import json
 import os
 import platform
@@ -1488,7 +1489,11 @@ class FixActions(unittest.TestCase):
         self.assertEqual(a['run'], [('Zoom from evil-site.example/login', 'brew upgrade git')])
         self.assertNotIn('evil', a['open'][1])
         self.assertEqual(actions.plan_action(dict(self.GIT, brew='git;rm'))['run'], [])
-        self.assertEqual(fix_matrix.brew_steps([dict(self.GIT, cask='x y')]), [])
+        # Each name is checked on its own; a bad one is left out of every command.
+        self.assertEqual(fix_matrix.brew_steps([dict(self.GIT, brew='git;rm', cask='x y')]), [])
+        self.assertEqual(fix_matrix.combined_command([dict(self.GIT, brew='git;rm', cask='x y'),
+                                                      dict(self.GIT, brew='', cask='vlc')]), 'brew upgrade --cask vlc')
+        self.assertEqual(ai.redact('credential: "x1"'), 'credential: [removed]')
         mac = {'product': 'macOS', 'component': 'os', 'method': 'softwareupdate', 'confidence': 'mapped',
                'command': 'open "x"', 'cves': ['CVE-2026-2222']}
         self.assertEqual(actions.plan_action(mac), {'run': [], 'admin': False, 'caution': '',
@@ -1633,6 +1638,11 @@ class AiClients(unittest.TestCase):
         self.assertEqual(FakeModelServer.requests[0][1], {'model': 'qwen', 'messages': []})
         with self.assertRaises(netutil.HttpError):
             netutil.http_post_json(self.url + '/v1/chat/completions', {'model': 'broken'})
+        # A connection dropped before the headers is network trouble like any other.
+        broken = mock.Mock()
+        broken.open.side_effect = http.client.BadStatusLine('')
+        with mock.patch.object(netutil, '_OPENER', broken), self.assertRaises(OSError):
+            netutil.http_get_json(self.url + '/v1/models')
 
     def test_redirects_keep_keys_home(self):
         seen = []

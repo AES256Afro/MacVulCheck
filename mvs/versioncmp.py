@@ -1,4 +1,5 @@
 """CPE 2.3 parsing and version comparison."""
+import functools
 import re
 from functools import lru_cache
 
@@ -94,6 +95,9 @@ def compare_versions(a, b):
             continue
         return -sign if kind == _PRE else sign
     return 0
+
+
+version_key = functools.cmp_to_key(compare_versions)
 
 
 def version_in_range(version, start_incl=None, start_excl=None,

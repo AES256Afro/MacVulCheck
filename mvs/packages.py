@@ -9,14 +9,13 @@ Read: site-packages of python.org Python, Homebrew Python and the user's own
 (pip install --user), and the global node_modules of Homebrew and npm. Project
 folders and virtual environments are not read; they belong to their projects.
 """
-import functools
 import glob
 import json
 import os
 import re
 
 from . import SEVERITY_ORDER, netutil
-from .versioncmp import compare_versions, version_in_range
+from .versioncmp import compare_versions, version_in_range, version_key
 
 OSV_BATCH = 'https://api.osv.dev/v1/querybatch'
 OSV_VULN = 'https://api.osv.dev/v1/vulns/'
@@ -157,7 +156,7 @@ def _event_key(event):
     version = event[kind]
     # OSV evaluates events in version order, whatever order a record lists them in;
     # introduced "0" is below everything, and an introduced sorts before a fix at the same version.
-    return (version != '0', functools.cmp_to_key(compare_versions)(version), kind != 'introduced')
+    return (version != '0', version_key(version), kind != 'introduced')
 
 
 def affected_ranges(record, package):
@@ -205,23 +204,23 @@ def is_affected(version, ranges):
                                 end_excl=f or None, end_incl=l or None) for i, f, l in ranges)
 
 
-def fixed_version(record, package):
-    """The lowest fixed version above the installed one for this package in an OSV
-    record, or ''. A record can list one fix per release line."""
-    fixes = [r[1] for r in affected_ranges(record, package) if r[1]]
-    later = [f for f in fixes if compare_versions(f, package['version']) > 0]
-    return min(later, key=functools.cmp_to_key(compare_versions), default='')
+def fixed_version(ranges, version):
+    """The lowest fix above the installed version among affected_ranges(), or ''.
+    A record can list one fix per release line."""
+    later = [r[1] for r in ranges if r[1] and compare_versions(r[1], version) > 0]
+    return min(later, key=version_key, default='')
 
 
 def finding(package, record):
     aliases = record.get('aliases') if isinstance(record.get('aliases'), list) else []
     cves = sorted(a for a in aliases if _text(a).startswith('CVE-'))
-    fix = fixed_version(record, package)
+    ranges = affected_ranges(record, package)
+    fix = fixed_version(ranges, package['version'])
     vid = _text(record.get('id'))
     return {'ecosystem': package['ecosystem'], 'package': package['name'], 'version': package['version'],
             'location': package['location'], 'id': vid, 'cves': cves,
             'summary': (_text(record.get('summary')) or _text(record.get('details'))).strip().split('\n')[0][:240],
-            'severity': severity(record), 'fixed_in': fix, 'ranges': affected_ranges(record, package),
+            'severity': severity(record), 'fixed_in': fix, 'ranges': ranges,
             'action': ('Update %s to %s or later.' % (package['name'], fix)) if fix
             else 'No fixed version on record: read the advisory.',
             'url': OSV_PAGE + vid}
@@ -273,7 +272,7 @@ def by_package(findings):
     for g in groups.values():
         candidates = sorted({r[1] for ranges in g['ranges'] for r in ranges
                              if r[1] and compare_versions(r[1], g['version']) > 0},
-                            key=functools.cmp_to_key(compare_versions))
+                            key=version_key)
         g['update_to'] = next((v for v in candidates if not any(is_affected(v, r) for r in g['ranges'])), '')
         del g['ranges']
     return sorted(groups.values(), key=lambda g: (SEVERITY_ORDER[g['worst']], g['package']))

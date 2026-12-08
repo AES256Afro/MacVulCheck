@@ -9,7 +9,6 @@ Reports go to the "reports" folder next to this file (for the packaged app:
 ~/Library/Application Support/MacVulCheck/reports).
 """
 import argparse
-import http.client
 import os
 import plistlib
 import platform
@@ -307,7 +306,7 @@ def run_packages(args, notes):
     say('  asking osv.dev')
     try:
         result = packages.check(found)
-    except (OSError, ValueError, TypeError, AttributeError, KeyError, http.client.HTTPException) as e:
+    except (OSError, ValueError, TypeError, AttributeError, KeyError) as e:
         # Runs after the other parts: a bad answer from osv.dev must not lose their report.
         notes.append('Python and Node packages could not be looked up on osv.dev (%s).' % e)
         say(c('  lookup failed: %s' % e, 'yellow'))

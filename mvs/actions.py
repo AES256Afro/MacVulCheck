@@ -69,7 +69,7 @@ def _action(run=(), admin=False, open=None, caution=''):
 
 def plan_action(entry):
     """Run: the entry's brew upgrade. Open: Software Update, the App Store, the
-    vendor's site named in the steps, or the first CVE on the NVD site."""
+    vendor's site named in the product map's update text, or the first CVE on the NVD site."""
     command = fix_matrix.run_command(entry)
     run = [(entry.get('product') or 'program', command)] if command else []
     if entry.get('method') == 'softwareupdate':
@@ -78,11 +78,10 @@ def plan_action(entry):
         return _action(run, open=APP_STORE)
     # Only the product map's own update text: steps also carry the app's name, which
     # the app's maker chooses ("Zoom from evil.example").
-    for step in [entry.get('update_hint') or '']:
-        m = _SITE.search(step)
-        if m:
-            site = m.group(1).lower()
-            return _action(run, open=('Open %s' % site.split('/')[0], 'https://' + site, False))
+    m = _SITE.search(entry.get('update_hint') or '')
+    if m:
+        site = m.group(1).lower()
+        return _action(run, open=('Open %s' % site.split('/')[0], 'https://' + site, False))
     cves = [c for c in entry.get('cves') or [] if _CVE_ID.match(c)]
     if cves:
         return _action(run, open=('Open %s' % cves[0], NVD_CVE_URL + cves[0], False))

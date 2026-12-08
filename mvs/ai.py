@@ -93,17 +93,16 @@ def _computer_name():
 # linear on long whitespace runs.
 # A closing quote may be missing: details are cut at 300 characters.
 _VALUE = r'(?:"[^"\n]{1,200}"?|\'[^\'\n]{1,200}\'?|[^\s"\'&;]{4,})'
+_KEY_WORDS = r'(?:api[_-]?key|access[_-]?key|token|secret|password|passwd|pwd|signature|credential)'
 _SECRETS = [re.compile(p) for p in (
     r'(?i)((?:authorization|proxy-authorization):[ \t]*(?:(?:bearer|basic|token)[ \t]+)?)' + _VALUE,
     r'(?i)(cookie:[ \t]*)[^\n"\']+',
-    r'(?i)(\b\w{0,40}(?:api[_-]?key|access[_-]?key|token|secret|password|passwd|pwd|signature|credential)'
-    r'\w{0,40}["\']?[ \t]*=[ \t]*)' + _VALUE,
+    r'(?i)(\b\w{0,40}' + _KEY_WORDS + r'\w{0,40}["\']?[ \t]*=[ \t]*)' + _VALUE,
     # After a colon only a quoted value or one with a digit: CVE text says "token: validation",
     # and C++ names have "Tokenizer::parseError".
-    r'(?i)(\b\w{0,40}(?:api[_-]?key|access[_-]?key|token|secret|password|passwd|pwd)["\']?[ \t]*:(?!:)[ \t]*)'
+    r'(?i)(\b\w{0,40}' + _KEY_WORDS + r'["\']?[ \t]*:(?!:)[ \t]*)'
     r'(?:"[^"\n]{1,200}"?|\'[^\'\n]{1,200}\'?|(?=[^\s"\'&;]{0,200}\d)[^\s"\'&;]{4,})',
-    # snake_case names with a space before the value (aws configure set aws_secret_access_key X)
-    # Only a key-like value: CVE text names snake_case parameters ("the secret_key parameter").
+    # aws_secret_access_key VALUE: only a key-like value, as CVE text says "the secret_key parameter".
     r'(?i)(\b[a-z0-9]{1,40}(?:_[a-z0-9]{1,40}){0,6}_(?:key|token|secret|password)[ \t]+)'
     r'(?=[^\s]{0,200}\d)[A-Za-z0-9/+=_-]{16,}',
     r'(?i)([?&]sig=)[^&\s"\']+',

@@ -142,6 +142,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 5 | code quality | 2 | 8 | 8 | 0 | no |
 | 5 | bugs | 3 | 5 | 5 | 0 | no |
 | 5 | security | 3 | 5 | 5 | 0 | no |
+| 5 | code quality | 3 | 9 | 9 | 0 | no |
 
 ### Stage 1 details
 
@@ -632,6 +633,12 @@ Bugs #3, security #3 (independent reviews of the whole repo with the sweep 2 cha
 - `ai.redact` gaps: a quoted value cut off by the 300-character limit, `curl --user`, `sshpass -p`, `redis-cli -a`, `aws_secret_access_key VALUE`, Slack, GitLab and Google keys, private key blocks, signed-URL signatures, other accounts' `/Users/name` folders and the home folder in another letter case. Added; the keyword pattern's unbounded `\w*` (18 s on 100,000 characters, unreachable behind the 300-character cut) is now `\w{0,40}`. It also masked ordinary text: `Tokenizer::parseError`, "password reset token: validation", "tokend: started". After a colon only a quoted value or one holding a digit is masked now. Over 60,000 real CVE descriptions 22 change, and those are header and password examples quoted in the CVE text. The privacy text and README now say "common password and key forms" and that others may get through (bugs, security). In `test_redact_removes_credentials`.
 - OSV events were read in listed order; OSV evaluates them in version order, so `[fixed 2.0, introduced 1.0]` made everything from 1.0 up affected and dropped "update to". Events are sorted, a `limit` event ends a range, and an entry that lists only `versions` counts those versions (bugs). In `test_packages_update_clears_every_range`.
 - A report file holding `null` (or with no `meta` object) stopped the window at start with a TypeError. `gui.latest_report` skips it (bugs). Test `test_window_skips_report_without_meta`.
+
+Code quality #3 (independent review of the sweep 2 and 3 changes; demo report, JSON and fix plan byte-identical before and after, timestamps masked)
+- `combined_command` (the window's "update everything" line and the report's) still used the raw `brew`/`cask` values, so a plan read back from disk could put a bad name in it while the count, from the checked `brew_steps`, said 0. One `brew_names` check now feeds the plan builder, `run_command`, `brew_steps` and `combined_command`. In `test_plan_entries`.
+- `netutil._open` turned only HTTP error statuses into the OSError family; a connection dropped in the status line raised `http.client.HTTPException`, which is why `run_packages` listed it. One `_cut_short_as_oserror` wraps the open, the read and the gunzip; `run_packages` no longer needs the extra name. The opener is built once. In `test_http_post_json`.
+- The `=` and `:` credential patterns had their own keyword lists and disagreed (`credential: "x1"` passed); one `_KEY_WORDS`.
+- `functools.cmp_to_key(compare_versions)` built in four places (once per sort key call): `versioncmp.version_key`. `affected_ranges` ran twice per finding; `fixed_version` now takes the ranges. `fix_matrix.SEVERITY_RANK` was a second severity table; `severity_rank` derives from `SEVERITY_ORDER`. `plan_action` looped over a one-item list and its docstring still said "named in the steps".
 
 ## Stage 4: midpoint review
 

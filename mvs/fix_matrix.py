@@ -8,13 +8,11 @@ Two views of the same data:
 
 plus a shell script that carries out the plan.
 """
-import functools
 import re
 
-from . import plural
-from .versioncmp import compare_versions
+from . import SEVERITY_ORDER, plural
+from .versioncmp import compare_versions, version_key
 
-SEVERITY_RANK = {'Critical': 4, 'High': 3, 'Medium': 2, 'Low': 1}
 _BREW_NAME = re.compile(r'[a-z0-9][a-z0-9.+@_\-/]*')
 SOFTWARE_UPDATE_URL = 'x-apple.systempreferences:com.apple.Software-Update-Settings.extension'
 APP_STORE_UPDATES_URL = 'macappstore://showUpdatesPage'
@@ -31,32 +29,36 @@ def is_brew_update(entry):
     return entry.get('method') == 'brew' and entry.get('confidence') != 'name'
 
 
+def brew_names(formula, cask):
+    """(formula, cask), each '' unless it is a plain Homebrew name. Both end up in
+    shell commands, and a snapshot from another Mac (--inventory) or a report read
+    back from disk can carry anything."""
+    def checked(name):
+        return name if isinstance(name, str) and _BREW_NAME.fullmatch(name) else ''
+    return checked(formula), checked(cask)
+
+
 def run_command(entry):
     """The brew command a Run button may start for this entry, or ''. Rebuilt from
     the checked names rather than taken from entry['command'], since the window
     also shows plans read back from report files."""
-    if not is_brew_update(entry):
-        return ''
-    formula, cask = entry.get('brew') or '', entry.get('cask') or ''
-    if not isinstance(formula, str) or not isinstance(cask, str):
-        return ''
-    if (cask and not _BREW_NAME.fullmatch(cask)) or (formula and not _BREW_NAME.fullmatch(formula)) \
-            or not (formula or cask):
-        return ''
-    return brew_command(formula, cask)
+    formula, cask = brew_names(entry.get('brew'), entry.get('cask'))
+    return brew_command(formula, cask) if is_brew_update(entry) and (formula or cask) else ''
 
 
 def brew_steps(plan):
     """(program, brew command) for every plan entry Homebrew updates."""
-    return [(e['product'], run_command(e)) for e in plan if run_command(e)]
+    steps = [(e.get('product') or 'program', run_command(e)) for e in plan]
+    return [(name, command) for name, command in steps if command]
 
 
 def combined_command(plan):
     """Every Homebrew update in the plan as one line: one "brew upgrade" for
     the formulae and one for the casks. ';' rather than '&&', so a cask that
     fails does not stop the formulae."""
-    formulae = [e['brew'] for e in plan if is_brew_update(e) and e.get('brew') and not e.get('cask')]
-    casks = [e['cask'] for e in plan if is_brew_update(e) and e.get('cask')]
+    names = [brew_names(e.get('brew'), e.get('cask')) for e in plan if is_brew_update(e)]
+    formulae = [formula for formula, cask in names if formula and not cask]
+    casks = [cask for _formula, cask in names if cask]
     calls = []
     if formulae:
         calls.append('brew upgrade %s' % ' '.join(dict.fromkeys(formulae)))
@@ -66,7 +68,8 @@ def combined_command(plan):
 
 
 def severity_rank(severity):
-    return SEVERITY_RANK.get(severity, 0)
+    """4 for Critical down to 1 for Low, 0 for anything else: higher is worse."""
+    return max(0, 4 - SEVERITY_ORDER.get(severity, 4))
 
 
 def sort_key(f):
@@ -200,7 +203,7 @@ def _pinned(finding, depth):
 
 
 def _max_version(versions):
-    return max(versions, key=functools.cmp_to_key(compare_versions), default='')
+    return max(versions, key=version_key, default='')
 
 
 def _line_note(n, version, what, tail):
@@ -242,11 +245,7 @@ def _fill_method(entry, first):
     if entry['confidence'] == 'name':
         steps.append('This match was made by name only. Open the CVE and confirm it is about '
                      'this program before acting.')
-    # Each name is checked on its own: both end up in shell commands, and a snapshot
-    # from another Mac (--inventory) can carry anything.
-    formula, cask = first.get('brew') or '', first.get('cask') or ''
-    formula = formula if _BREW_NAME.fullmatch(formula) else ''
-    cask = cask if _BREW_NAME.fullmatch(cask) else ''
+    formula, cask = brew_names(first.get('brew'), first.get('cask'))
     if formula or cask:
         entry['method'] = 'brew'
         entry['brew'], entry['cask'] = formula, cask

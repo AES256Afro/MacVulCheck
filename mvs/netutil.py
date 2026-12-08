@@ -62,29 +62,34 @@ class SafeRedirect(urllib.request.HTTPRedirectHandler):
         return newreq
 
 
+_OPENER = None
+
+
 def _open(url, params, headers, timeout, data=None):
+    global _OPENER
     if params:
         url = url + '?' + urllib.parse.urlencode(params)
     h = {'User-Agent': UA}
     if headers:
         h.update(headers)
     req = urllib.request.Request(url, data=data, headers=h)
+    if _OPENER is None:
+        _OPENER = urllib.request.build_opener(urllib.request.HTTPSHandler(context=ssl_context()), SafeRedirect)
     try:
-        opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=ssl_context()), SafeRedirect)
-        return opener.open(req, timeout=timeout)
+        return _cut_short_as_oserror(_OPENER.open, req, timeout=timeout)
     except urllib.error.HTTPError as e:
         # NVD explains a rejected request in a "message" response header.
         raise HttpError(e.code, e.headers.get('message') or e.reason or '') from e
 
 
-# A dropped connection mid-body raises these rather than OSError, and every
-# caller handles network trouble as OSError.
+# A connection dropped in the status line, the headers or the body raises these
+# rather than OSError, and every caller handles network trouble as OSError.
 _CUT_SHORT = (http.client.HTTPException, EOFError)
 
 
-def _read(r):
+def _cut_short_as_oserror(call, *args, **kwargs):
     try:
-        return r.read()
+        return call(*args, **kwargs)
     except _CUT_SHORT as e:
         raise OSError('the connection closed before the whole answer arrived (%s)'
                       % e.__class__.__name__) from e
@@ -95,13 +100,9 @@ def http_get_bytes(url, params=None, headers=None, timeout=60):
     if headers:
         h.update(headers)
     with _open(url, params, h, timeout) as r:
-        body = _read(r)
-        try:
-            if (r.headers.get('Content-Encoding') or '').lower() == 'gzip':
-                body = gzip.decompress(body)
-        except _CUT_SHORT as e:
-            raise OSError('the connection closed before the whole answer arrived (%s)'
-                          % e.__class__.__name__) from e
+        body = _cut_short_as_oserror(r.read)
+        if (r.headers.get('Content-Encoding') or '').lower() == 'gzip':
+            body = _cut_short_as_oserror(gzip.decompress, body)
         return body
 
 
@@ -117,7 +118,7 @@ def http_post_json(url, body, timeout=60):
     data = json.dumps(body).encode('utf-8')
     with _open(url, None, {'Content-Type': 'application/json', 'Accept': 'application/json'},
                timeout, data) as r:
-        return json.loads(_read(r).decode('utf-8'))
+        return json.loads(_cut_short_as_oserror(r.read).decode('utf-8'))
 
 
 def http_get_text(url, params=None, headers=None, timeout=60):
