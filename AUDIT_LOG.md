@@ -130,6 +130,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | usability | 10 | 0 | 0 | 0 | yes (cap of 10 reached; last 2 sweeps 9 and 10: one fix, one clean) |
 | 3 | visual | 10 | 0 | 0 | 0 | yes (cap of 10 reached; sweep 9 had one fix) |
 | 3 | new features | 10 | 0 | 0 | 0 | yes (retired: 3 clean in a row) |
+| 3 | readability | 7 | 3 | 3 | 0 | no |
 
 ### Stage 1 details
 
@@ -566,6 +567,11 @@ Visual #10: clean. The HTML report in dark mode at 1280x800 (earlier sweeps used
 New features #10: clean. The CSV has priority, CVE, severity, CVSS, KEV, product, installed version, vulnerable range, fixed version, confidence, action, date and both links, with a byte-order mark so Excel reads it as UTF-8. New features retired (sweeps 8 to 10 clean).
 
 Usability and visual stop at the cap of 10 sweeps: each found a last real issue in sweep 9 (Return on list rows and the stale-data wording; the autostart line), both fixed and tested, and sweep 10 was clean.
+
+Readability #7 (seventh independent review, 3 items, all fixed)
+- The matcher comment on macOS records with no fixed version said that without a later update on record a CVE "counts as open"; with no update history at all the code drops it. The drop is intended (otherwise every open-ended macOS record is reported on a snapshot without history), so the comment and the report's Limits line now say so.
+- `check_ransomware` and `check_hot_files` repeated the same folder probe and depth-limited walk: one `_walk(base, depth)` generator now. A live malware check of this Mac gives the same findings, notes and file count before and after.
+- The window test's Return-binding check sat inside an unrelated scenario; it now stands before it.
 
 ## Plan and milestones
 

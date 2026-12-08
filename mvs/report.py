@@ -414,7 +414,8 @@ _LIMITS = [
     'and a few runtimes installed from .pkg files. Browser extensions, plug-ins, firmware, '
     'Python and Node packages, and programs copied by hand elsewhere are not covered.',
     'macOS is matched by version. A CVE with no fixed version on record is treated as fixed when '
-    'a macOS update was installed after the CVE was published.',
+    'a macOS update was installed after the CVE was published, or when there is no update history '
+    'to compare with.',
     'Some vendors (Microsoft 365, Steam) do not publish version ranges that can be compared; '
     'they are listed under "Not comparable".',
     'Records that say "all versions" with no fixed version and are older than a year are left '

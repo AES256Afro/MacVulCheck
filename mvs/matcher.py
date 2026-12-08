@@ -916,8 +916,10 @@ class Matcher:
             if hit.get('open'):
                 # macOS is named with no fixed version on record. macOS updates
                 # carry every earlier fix, so one installed after the CVE was
-                # published contains its fix; without such an update on record
-                # it counts as open.
+                # published contains its fix. When the newest update on record is
+                # older than the CVE it counts as open. With no update history at
+                # all it is dropped too: nothing shows the Mac is behind, and
+                # every open-ended macOS record would otherwise be reported.
                 if not self.newest_update or self.newest_update >= (cve.get('published') or ''):
                     superseded += 1
                     continue

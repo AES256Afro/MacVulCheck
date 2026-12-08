@@ -53,13 +53,13 @@ class Window(unittest.TestCase):
                       if 'group' in app.plan_tree.item(i, 'tags')]
             self.assertTrue(groups)
             self.assertTrue(all(any(g.startswith(s) for s in gui.SHORT_GROUPS.values()) for g in groups))
+            # Return does what a double-click does, for keyboard use.
+            for tree in (app.plan_tree, app.find_tree):
+                self.assertTrue(tree.bind('<Return>'))
             # A row picked before the next result must not overwrite that result's text.
             row = next(i for i in app.plan_tree.get_children() if i in app.plan_rows)
             app.plan_tree.selection_set(row)
             self.root.update()
-            # Return does what a double-click does, for keyboard use.
-            for tree in (app.plan_tree, app.find_tree):
-                self.assertTrue(tree.bind('<Return>'))
             outcome['result']['vulnerabilities'] = None
             with mock.patch.object(gui, 'notify'):
                 app.finish('done', outcome)
