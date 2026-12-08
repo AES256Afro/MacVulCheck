@@ -171,6 +171,9 @@ PRODUCTS = [
     B('libvpx', [('webmproject', 'libvpx')]),
     B('freetype', [('freetype', 'freetype')]),
     B('libarchive', [('libarchive', 'libarchive')]),
+    B('lz4', [('lz4_project', 'lz4')]),
+    B('gitleaks', [('gitleaks', 'gitleaks')]),
+    B('cloudflared', [('cloudflare', 'cloudflared')]),
     B('ffmpeg', [('ffmpeg', 'ffmpeg')]),
     B('imagemagick', [('imagemagick', 'imagemagick')]),
     B('ghostscript', [('artifex', 'ghostscript')]),
@@ -331,6 +334,8 @@ PRODUCTS = [
     P(r'^lulu$', [('objective-see', 'lulu')], src='app'),
     P(r'^karabiner-elements$', [('pqrs', 'karabiner-elements')], src='app'),
     P(r'^the unarchiver$', [('macpaw', 'the_unarchiver')], src='app'),
+    P(r'^lm studio$', [('Element Labs', 'LM Studio')], _SELF_UPDATING, src='app'),
+    P(r'^notion$', [('notion', 'notion')], _SELF_UPDATING, pub=r'^notion', src='app'),
 ]
 
 # Chrome and Edge install web apps as small app bundles in ~/Applications/Chrome Apps.
@@ -653,6 +658,14 @@ def affected_status(version, entry):
         r = next((h for h in top if h['status'] == 'unaffected'), top[0])
         return r['status'], _detail(r)
     default = entry.get('default') or 'unknown'
+    affected = [r for r in ranges if r['status'] == 'affected']
+    if default == 'affected' and affected and \
+            all(r['hi'] is not None and not r['hi_incl'] and compare_versions(version, r['hi']) >= 0
+                for r in affected):
+        # "< 8.30.1 affected" beside a default of affected: the range names
+        # where the flaw stops, and the description says "prior to 8.30.1".
+        # "Through X" and single versions keep the guess: no fix was named.
+        return 'unknown', None
     if default == 'affected' and (ranges or not entry.get('versions')):
         # Versions were listed and this one is not among them: affected only
         # by the record's default, so it is a guess.

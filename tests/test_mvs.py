@@ -476,6 +476,21 @@ class Matching(unittest.TestCase):
         go = {'name': 'go', 'version': '1.26.1', 'publisher': 'Homebrew', 'source': 'brew', 'brew': 'go', 'path': ''}
         self.assertEqual(ids(match(cves, inv(go))), ['CVE-CMD', 'CVE-HTTP'])
 
+    def test_default_affected_stops_at_a_named_fix(self):
+        def status(version, versions):
+            return affected_status(version, {'versions': versions, 'default': 'affected'})[0]
+        before = [{'v': '0', 'status': 'affected', 'lt': '8.30.1'}]
+        self.assertEqual(status('8.30.0', before), 'affected')
+        self.assertEqual(status('8.30.1', before), 'unknown')  # "prior to 8.30.1"
+        # "Through 8.30.1" and a single listed version name no fix: newer stays a guess.
+        self.assertEqual(status('8.30.2', [{'v': '0', 'status': 'affected', 'le': '8.30.1'}]), 'affected')
+        self.assertEqual(status('2.0', [{'v': '1.5', 'status': 'affected'}]), 'affected')
+        mapped = {'name': 'gitleaks', 'version': '8.30.1', 'publisher': 'Homebrew', 'source': 'brew',
+                  'brew': 'gitleaks', 'path': ''}
+        cves = [aff_cve('CVE-LT', 'gitleaks', 'gitleaks', before, default='affected'),
+                aff_cve('CVE-LE', 'gitleaks', 'gitleaks', [{'v': '0', 'status': 'affected', 'le': '8.30.1'}])]
+        self.assertEqual(ids(match(cves, inv(mapped))), ['CVE-LE'])
+
     def test_firefox_esr_is_kept_apart(self):
         cves = [cfg_cve('CVE-R', ('cpe:2.3:a:mozilla:firefox:*:*:*:*:-:*:*:*', {'ee': '150.0'})),
                 cfg_cve('CVE-E', ('cpe:2.3:a:mozilla:firefox:*:*:*:*:esr:*:*:*', {'ee': '140.9'}))]

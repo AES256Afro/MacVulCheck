@@ -97,6 +97,7 @@ Verification for every batch: `python3 -m unittest discover -s tests`, `pyflakes
 | 3 | usability | 2 | 1 | 1 | 0 | no |
 | 3 | visual | 2 | 0 | 0 | 0 | yes |
 | 3 | quality of life | 2 | 0 | 0 | 0 | yes |
+| 3 | new features | 3 | 2 | 2 | 0 | no |
 
 ### Stage 1 details
 
@@ -426,6 +427,10 @@ Usability #2
 Visual #2: clean. The HTML report in dark and light mode, read top to bottom on the demo: cards, "Do these first", the plan groups, Commands with copy buttons, the matrix with filter, Coverage and Limits. Contrast, spacing and badges hold in both schemes.
 
 Quality of life #2: clean. The report's section links, the matrix filter and severity select, copy buttons, and the fix plan opening with the "review it, then run it" note.
+
+New features #3
+- Product map: gitleaks, cloudflared and lz4 (Homebrew), LM Studio and Notion (apps). Chosen from the programs on this Mac with no mapping that have Mac-relevant CVE records; Battle.net (Windows builds named one by one) and Proton Mail (records about the web client) left out. On this Mac gitleaks moves from "possible match by name" to a counted finding.
+- Mapping gitleaks showed a vendor-range dialect: "< 8.30.1 affected" with a default of affected, description "prior to 8.30.1", flagged 8.30.1 itself as likely affected. When every affected range ends in an exclusive bound and the installed version is at or past all of them, the default no longer makes a guess. "Through X" bounds and single listed versions keep it, as they name no fix. Differential over all 115,299 vendor entries and 625,553 probes: 682 entries change, every change affected to unknown; a random sample of 20 all read "before X"/"prior to X" with the probe at or past X. Test `test_default_affected_stops_at_a_named_fix` (fails on the old code).
 
 ## Plan and milestones
 
