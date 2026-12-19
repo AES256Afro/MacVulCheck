@@ -69,7 +69,7 @@ Four ways to open it:
 
 The window needs a Python with Tk 8.6 or newer: python.org's installer has it; Homebrew's needs `brew install python-tk`. Apple's `/usr/bin/python3` ships an old Tk that draws blank windows.
 
-The left side picks what to check: the four parts, whether to run a ClamAV scan (none, quick, full or one folder; greyed out until ClamAV is installed), whether to download CVE updates first, and an optional VirusTotal key. "Run check" scans this Mac; "Try it on sample data" runs the demo into `reports/sample`. These choices, except the VirusTotal key, are kept in `window_settings.json` in the data folder for the next start. When a check ends the status bar says how long it took, and a notification appears if another app is in front.
+The left side picks what to check: the four parts, whether to run a ClamAV scan (none, quick, full or one folder; grayed out until ClamAV is installed), whether to download CVE updates first, and an optional VirusTotal key. "Run check" scans this Mac; "Try it on sample data" runs the demo into `reports/sample`. These choices, except the VirusTotal key, are kept in `window_settings.json` in the data folder for the next start. When a check ends the status bar says how long it took, and a notification appears if another app is in front.
 
 The right side has five tabs:
 

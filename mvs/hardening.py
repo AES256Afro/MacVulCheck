@@ -332,7 +332,7 @@ def _sharing(r, facts):
     rm = facts.get('remote_management')
     r.add('remote-management', 'Remote Management is off', 'Medium', not rm, _onoff(rm),
           'Remote Management (Apple Remote Desktop) gives another computer full control of this one.',
-          ['%s: turn off Remote Management unless your organisation uses it.' % SHARING_PATH],
+          ['%s: turn off Remote Management unless your organization uses it.' % SHARING_PATH],
           ['sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart '
            '-deactivate -stop'], warn=True)
     nat = facts.get('internet_sharing')
